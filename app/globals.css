@@ -33,7 +33,7 @@ body {
 
 .viewer-shell {
   width: 100%;
-  max-width: 420px;
+  max-width: 540px;
 }
 
 .toolbar {
@@ -82,22 +82,36 @@ body {
   border: 1px solid var(--panel-border);
   border-radius: 16px;
   background: #12161c;
-  padding: 14px 12px 16px;
+  padding: 12px;
   min-height: 72vh;
+  height: min(78vh, calc(100vw * 1.45));
+  max-height: 860px;
   touch-action: pan-y;
+  overflow: hidden;
 }
 
 .mushaf-page {
   direction: rtl;
   text-align: right;
-  font-size: 32px;
-  line-height: 2.05;
+  font-size: clamp(1.75rem, 5.7vw, 2.4rem);
+  line-height: 1;
   color: #f9f9f4;
   user-select: none;
+  height: 100%;
+  display: grid;
+  grid-template-rows: repeat(15, minmax(0, 1fr));
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 
 .line {
   white-space: nowrap;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
 }
 
 .glyph {
@@ -107,14 +121,18 @@ body {
   padding: 0;
   color: inherit;
   cursor: pointer;
+
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateZ(0);
 }
 
 .token-word {
-  margin-inline-start: 7px;
+  margin-inline-start: clamp(3px, 0.9vw, 8px);
 }
 
 .token-end {
-  margin-inline-start: 4px;
+  margin-inline-start: clamp(1px, 0.45vw, 5px);
 }
 
 .hl {
@@ -149,15 +167,38 @@ body {
 }
 
 @media (min-width: 640px) {
+  .mushaf-frame {
+    height: min(80vh, 860px);
+  }
+
   .mushaf-page {
-    font-size: 36px;
+    font-size: clamp(2.1rem, 3.2vw, 2.7rem);
   }
+}
+/* ===== Mushaf glyph stability fix ===== */
 
-  .token-word {
-    margin-inline-start: 8px;
-  }
 
-  .token-end {
-    margin-inline-start: 5px;
-  }
+
+.line {
+  white-space: nowrap;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.glyph {
+  display: inline-block;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateZ(0);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+/* منع أي spacing يسبب تداخل */
+.mushaf-page,
+.line,
+.glyph {
+  letter-spacing: 0 !important;
+  word-spacing: 0 !important;
 }

@@ -84,8 +84,14 @@ export async function fetchMushafPage(pageNumber: number): Promise<MushafLine[]>
     apiPage = nextPage;
   }
 
-  return Array.from(lineMap.entries()).map(([lineNumber, tokens]) => ({
-    lineNumber,
-    tokens
-  }));
+  // Madinah Mushaf layout is fixed to 15 text lines.
+  const normalized: MushafLine[] = [];
+  for (let lineNumber = 1; lineNumber <= 15; lineNumber += 1) {
+    normalized.push({
+      lineNumber,
+      tokens: lineMap.get(lineNumber) ?? []
+    });
+  }
+
+  return normalized;
 }

@@ -121,7 +121,7 @@ export default function MushafPage({ pageNumber }: MushafPageProps) {
         </div>
       ) : null}
 
-      <div className="mushaf-page" style={{ fontFamily }}>
+      <div className="mushaf-page" style={{ fontFamily }} aria-label={`صفحة ${pageNumber}`}>
         {lines.map((line) => (
           <div className="line" key={line.lineNumber}>
             {line.tokens.map((token) => {
