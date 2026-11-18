@@ -694,7 +694,7 @@ function startRecite(){
     rec.dict = true; $("#reciteBox").classList.add("hidden"); $("#reciteMsg").classList.remove("hidden");
     try { const pr = dictation.start(); if (pr && pr.catch) pr.catch(() => useKeyboard(true)); } catch(e){ useKeyboard(true); }
   } else if (STANDALONE && S.engine !== "device" && navigator.mediaDevices && window.Worker) startTarteel();
-  else if (SR && !srBlocked) startSR();
+  else if (STANDALONE && SR && !srBlocked) startSR();
   else useKeyboard(false);
   applyStates(); refit();
 }
@@ -708,13 +708,8 @@ import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transfo
 env.allowLocalModels = false;
 let asr = null;
 async function load(){
+  // WASM + int8 (~100 MB, downloaded once): reliable on iPad Safari
   let device = "wasm", dtype = "q8";
-  try {
-    if (self.navigator && navigator.gpu){
-      const ad = await navigator.gpu.requestAdapter();
-      if (ad){ device = "webgpu"; dtype = ad.features.has("shader-f16") ? "fp16" : "q4"; }
-    }
-  } catch(e){}
   const opts = { device, dtype, progress_callback: p => { if (p.status === "progress" && p.total) self.postMessage({type:"progress", file:p.file, loaded:p.loaded, total:p.total}); } };
   try { asr = await pipeline("automatic-speech-recognition", "iqbalaesthetic/Basira", opts); }
   catch(e){ asr = await pipeline("automatic-speech-recognition", "iqbalaesthetic/Basira", { device:"wasm", dtype:"q8", progress_callback: opts.progress_callback }); device = "wasm"; }
@@ -725,7 +720,7 @@ self.onmessage = async e => {
   if (m.type === "load"){ try { await load(); } catch(err){ self.postMessage({type:"error", msg: String(err && err.message || err)}); } return; }
   if (m.type === "run"){
     try {
-      const out = await asr(m.audio, { language:"arabic", task:"transcribe", return_timestamps:false });
+      const out = await asr(m.audio);
       self.postMessage({type:"text", id:m.id, text: (out && out.text) || ""});
     } catch(err){ self.postMessage({type:"text", id:m.id, text:"", err:String(err)}); }
   }
