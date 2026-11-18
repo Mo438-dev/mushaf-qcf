@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>مصحف الوجهين</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#fffdf5; --paper-edge:#f6efdc; --ink:#14120e; --muted:#8a7f6a;
+  --gold:#b8914f; --gold-l:#e4cf9f; --gold-d:#8a6a33;
+  --green:#14614b; --green-l:#e6f2ec; --red:#c0392b; --red-l:#fbe9e6; --amber:#c98a12;
+  --bar:#fffdf7; --barline:#efe6d0;
+  --ui:"IBM Plex Sans Arabic",system-ui,sans-serif;
+  --q:"HafsUni","Amiri Quran","Amiri",serif;
+  --disp:"Amiri",serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+textarea,input{-webkit-user-select:text;user-select:text}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font-family:var(--ui)}
+button{font-family:var(--ui);cursor:pointer;border:0;background:none;color:inherit;padding:0}
+#app{position:fixed;top:0;left:0;right:0;display:flex;flex-direction:column;height:100%}
+
+/* ---------- top bar ---------- */
+#top{height:46px;flex:none;display:flex;align-items:center;padding:0 14px;gap:10px;background:var(--bar);border-bottom:1px solid var(--barline);z-index:5}
+#top .sura{font-family:var(--disp);font-weight:700;font-size:21px;color:var(--ink);white-space:nowrap}
+#top .mid{flex:1;text-align:center;font-size:13.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#top .juz{font-family:var(--disp);font-size:17px;color:var(--muted);white-space:nowrap}
+.ib{width:38px;height:38px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;color:#5d5444}
+.ib:active{background:#f1e8d4}
+.ib svg{width:22px;height:22px}
+
+/* ---------- reading area ---------- */
+#main{flex:1;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;background:
+  radial-gradient(ellipse at 50% 40%, #fffef9 0%, var(--paper) 55%, #f7f0de 100%)}
+#spread{display:flex;flex-direction:row;position:relative}
+.page{position:relative;display:flex;flex-direction:column;background:var(--paper)}
+.page.right{background:linear-gradient(to left,var(--paper) 0%,var(--paper) 90%,#f1e7cf 100%)}
+.page.left{background:linear-gradient(to right,var(--paper) 0%,var(--paper) 90%,#f1e7cf 100%)}
+.page.right::after,.page.left::after{content:"";position:absolute;top:0;bottom:0;width:18px;pointer-events:none}
+.page.right::after{left:0;background:linear-gradient(to right,rgba(120,90,40,.16),transparent)}
+.page.left::after{right:0;background:linear-gradient(to left,rgba(120,90,40,.16),transparent)}
+.frame{position:absolute;pointer-events:none}
+.frame .o{position:absolute;inset:0;border:1.6px solid var(--gold)}
+.frame .band{position:absolute;inset:3px;border:5px solid transparent;border-image:repeating-linear-gradient(45deg,var(--gold-l) 0 3px,#fff7e3 3px 6px) 6}
+.frame .i{position:absolute;inset:10px;border:1px solid var(--gold)}
+.frame svg.cn{position:absolute;width:26px;height:26px}
+.phead{position:absolute;left:0;right:0;display:flex;justify-content:space-between;align-items:center;font-family:var(--disp);color:var(--gold-d)}
+.pnum{position:absolute;left:0;right:0;display:flex;justify-content:center;font-family:var(--disp);color:var(--gold-d)}
+.pnum span{min-width:2.4em;text-align:center;padding:.05em .7em;border:1px solid var(--gold-l);border-radius:2em;background:#fffaf0}
+.lines{position:absolute;display:flex;flex-direction:column;justify-content:center}
+.line{display:flex;justify-content:space-between;align-items:center;white-space:nowrap;direction:rtl;flex:none;line-height:1;color:#111}
+.line.center{justify-content:center;gap:.3em}
+.w{flex:none;position:relative;border-radius:5px;transition:color .2s, background-color .2s}
+.w.e{color:var(--green)}
+.sura-h{flex:none;position:relative;display:flex;align-items:center;justify-content:center}
+.sura-h svg{position:absolute}
+.sura-h span{position:relative;font-family:var(--disp);font-weight:700;color:var(--green)}
+.basm{display:flex;align-items:center;justify-content:center;font-family:var(--q);flex:none;line-height:1;color:#444}
+
+/* states */
+.hide .w.h{color:transparent!important}
+.hide .w.h:not(.e){background:rgba(184,145,79,.10)}
+.w.ok{color:var(--ink)}
+.w.flash{background:rgba(20,97,75,.16)}
+.w.bad{color:var(--red)!important;background:var(--red-l)}
+.w.hint{color:var(--amber)!important}
+.marks .w.mk-w::after,.marks .w.mk-h::after{content:"";position:absolute;left:6%;right:6%;bottom:-.04em;height:2.5px;border-radius:2px;background:var(--red);opacity:.75}
+.marks .w.mk-h::after{background:var(--amber)}
+.w.cur{box-shadow:inset 0 -3px 0 var(--green)}
+.w.jump{animation:jump 1.2s ease 3}
+@keyframes jump{0%,100%{background:transparent}50%{background:rgba(201,138,18,.3)}}
+
+.nav{position:absolute;top:0;bottom:0;width:48px;display:flex;align-items:center;justify-content:center;color:#b6a888;z-index:3}
+.nav svg{width:28px;height:28px}
+#navNext{left:0} #navPrev{right:0}
+
+/* ---------- bottom bar (Tarteel-like) ---------- */
+#bot{flex:none;height:82px;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 10px 6px;background:var(--bar);border-top:1px solid var(--barline);z-index:5}
+.tool{width:76px;height:64px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#4a4236;font-size:12.5px;font-weight:500;position:relative}
+.tool svg{width:25px;height:25px}
+.tool:active{background:#f3ead6}
+.tool.on{color:var(--green)}
+.tool.on::before{content:"";position:absolute;inset:4px;border-radius:12px;background:var(--green-l);z-index:-1}
+.tool .bdg{position:absolute;top:6px;left:16px;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.mic{width:66px;height:66px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;margin:0 14px;box-shadow:0 6px 18px rgba(20,97,75,.35);transform:translateY(-10px);flex:none;position:relative}
+.mic svg{width:30px;height:30px}
+.mic.live{background:var(--red);box-shadow:0 0 0 0 rgba(192,57,43,.5);animation:ring 1.4s infinite}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(192,57,43,.45)}100%{box-shadow:0 0 0 18px rgba(192,57,43,0)}}
+.mic-lbl{position:absolute;bottom:-20px;font-size:12px;color:var(--green);font-weight:600;white-space:nowrap}
+.mic.live .mic-lbl{color:var(--red)}
+.hidden{display:none!important}
+
+/* recite strip */
+#recite{flex:none;display:flex;align-items:center;gap:10px;padding:8px 12px;background:#fff6f3;border-bottom:1px solid #f3d6cf;z-index:6}
+#recite .dot{width:10px;height:10px;border-radius:50%;background:var(--red);flex:none;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.25}}
+#recite textarea{flex:1;height:42px;resize:none;border:1.5px solid #f0bdb3;border-radius:12px;padding:9px 12px;font-family:var(--ui);font-size:16px;background:#fff;color:var(--ink);outline:none}
+#recite .msg{flex:1;font-size:14.5px;color:var(--ink)}
+#recite .stat{font-size:13.5px;white-space:nowrap;color:var(--muted)}
+#recite .stat b{font-weight:700}
+#recite .stop{height:40px;padding:0 16px;border-radius:12px;background:var(--red);color:#fff;font-weight:700;font-size:14.5px;flex:none}
+#kbdTip{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#2a241a;color:#fff;padding:10px 16px;border-radius:14px;font-size:14.5px;z-index:8;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);max-width:92%}
+#kbdTip .k{background:#fff;color:#2a241a;border-radius:8px;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+#kbdTip .k svg{width:18px;height:18px}
+
+/* sheets */
+.sheet-bg{position:fixed;inset:0;background:rgba(30,22,8,.32);z-index:20;display:flex;justify-content:flex-start}
+.sheet{width:min(540px,94vw);height:100%;background:var(--paper);box-shadow:-10px 0 30px rgba(0,0,0,.12);display:flex;flex-direction:column}
+.sheet header{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--barline)}
+.sheet header h2{margin:0;flex:1;font-family:var(--disp);font-size:25px;color:var(--ink)}
+.sheet .body{flex:1;overflow:auto;padding:14px 16px 40px;-webkit-overflow-scrolling:touch}
+.x{width:38px;height:38px;border-radius:12px;font-size:24px;color:var(--muted)}
+.tabs{display:flex;gap:6px;margin-bottom:12px;align-items:center}
+.tab{height:36px;padding:0 14px;border-radius:10px;font-size:14px;font-weight:600;color:var(--muted);background:#f4ecd9}
+.tab.on{background:var(--green);color:#fff}
+.list .it{display:flex;align-items:center;gap:12px;padding:11px 8px;border-bottom:1px solid #f0e7d3;cursor:pointer}
+.it .n{width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:var(--gold-d);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath d='M18 2l4.6 4.9 6.7-.3-.3 6.7L34 18l-5 4.7.3 6.7-6.7-.3L18 34l-4.6-4.9-6.7.3.3-6.7L2 18l5-4.6-.3-6.7 6.7.3z' fill='none' stroke='%23b8914f' stroke-width='1.3'/%3E%3C/svg%3E") center/contain no-repeat}
+.it .t{flex:1}
+.it .t .a{font-family:var(--disp);font-size:20px;font-weight:700}
+.it .t .s{font-size:12.5px;color:var(--muted)}
+.it .p{font-size:13px;color:var(--muted)}
+.card{background:#fff;border:1px solid var(--barline);border-radius:16px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 10px;font-size:15px;color:var(--ink);font-weight:600}
+.big{font-family:var(--disp);font-size:34px;font-weight:700;color:var(--green);line-height:1.1}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.stats .card{margin:0;text-align:center}
+.stats small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:7px 11px;border-radius:10px;background:#f4ecd9;font-size:13.5px;cursor:pointer}
+.chip.due{background:var(--red-l);color:#8c2a22}
+.chip.new{background:var(--green-l);color:var(--green)}
+.heat{display:flex;flex-direction:column;gap:3px}
+.heat .row{display:flex;align-items:center;gap:3px}
+.heat .lbl{width:28px;font-size:11px;color:var(--muted);text-align:center;flex:none}
+.heat .c{width:13px;height:13px;border-radius:3px;background:#efe6d2;cursor:pointer;flex:none}
+.heat .c.s1{background:#ecc97f}.heat .c.s2{background:#5fa486}.heat .c.s2.ok{background:var(--green)}.heat .c.due{background:#dc7365}.heat .c.here{outline:2px solid var(--ink)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-left:4px;vertical-align:-1px}
+.field{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #f0e7d3;font-size:15px}
+.field small{display:block;color:var(--muted);font-size:12.5px}
+input[type=number],select{font-family:var(--ui);font-size:15px;padding:7px 10px;border:1px solid var(--barline);border-radius:10px;background:#fff;color:var(--ink)}
+.btn{height:42px;padding:0 16px;border-radius:12px;font-size:14.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#fff;border:1px solid var(--barline)}
+.btn.pri{background:var(--green);color:#fff;border-color:var(--green)}
+.btn.red{background:var(--red);color:#fff;border-color:var(--red)}
+.menu{position:fixed;z-index:25;background:#fff;border:1px solid var(--barline);border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.16);padding:6px;min-width:230px}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;padding:12px 12px;border-radius:10px;font-size:15px;text-align:right}
+.menu button:active{background:#f4ecd9}
+.menu button svg{width:20px;height:20px;color:var(--gold-d)}
+.menu hr{border:0;border-top:1px solid #f0e7d3;margin:4px 6px}
+.toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:#231e15;color:#fff;padding:11px 18px;border-radius:14px;font-size:14.5px;z-index:40;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1}
+#loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--paper);z-index:50;font-family:var(--disp);color:var(--green)}
+#loading .t{font-size:32px;font-weight:700}
+#loading .s{font-family:var(--ui);font-size:14px;color:var(--muted)}
+.spin{width:34px;height:34px;border:3px solid var(--gold-l);border-top-color:var(--green);border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.modal{position:fixed;inset:0;background:rgba(30,22,8,.32);z-index:30;display:flex;align-items:center;justify-content:center}
+.modal .box{background:var(--paper);border-radius:20px;padding:20px;width:min(440px,92vw);box-shadow:0 20px 50px rgba(0,0,0,.22)}
+.modal h3{margin:0 0 6px;font-family:var(--disp);font-size:24px;color:var(--ink)}
+.modal p{margin:0 0 14px;color:var(--muted);font-size:14px;line-height:1.7}
+.rate{display:flex;gap:8px;margin-top:8px}.rate .btn{flex:1}
+.err-w{font-family:var(--q);font-size:24px}
+.empty{color:var(--muted);text-align:center;padding:30px 10px;font-size:14.5px;line-height:1.8}
+.sumrow{display:flex;gap:10px;margin:6px 0 14px}
+.sumrow div{flex:1;text-align:center;background:#fff;border:1px solid var(--barline);border-radius:14px;padding:10px}
+.sumrow b{display:block;font-family:var(--disp);font-size:30px}
+
+/* ===== Madina mushaf look ===== */
+:root{--teal:#3d8a45;--teal-d:#2a6b33;--cream:#fdfdf3;--mgold:#3d8a45;--mred:#b3443f}
+#main{background:#eef6e8}
+.page{background:#f1f8ec}
+.page.right{background:linear-gradient(to left,#f1f8ec 0%,#f1f8ec 88%,#dcead2 100%)}
+.page.left{background:linear-gradient(to right,#f1f8ec 0%,#f1f8ec 88%,#dcead2 100%)}
+.page.single{box-shadow:0 8px 30px rgba(80,60,20,.18)}
+#spread{box-shadow:0 8px 30px rgba(40,80,40,.16)}
+svg.pframe{position:absolute;left:0;top:0;pointer-events:none}
+.tag{position:absolute;font-family:var(--disp);color:var(--mred);padding:0 .2em;line-height:1.45;white-space:nowrap}
+.pnum2{position:absolute;left:50%;transform:translateX(-50%);font-family:var(--disp);color:var(--mred);line-height:1.3;padding:0 .2em}
+.w.e{color:#3b56a6}
+
+
+.sura-h span{color:#2f8a3a}
+.follow .w.fok{background:rgba(31,106,115,.13)}
+.follow .w.bad{background:var(--red-l)}
+.w.now{box-shadow:inset 0 -3px 0 var(--teal)}
+body.full #top, body.full #bot{display:none!important}
+#main.scroll{align-items:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#main.scroll .nav{position:fixed;top:auto;bottom:auto;height:120px;margin-top:-60px;top:50%}
+#main.scroll #spread{margin:6px 0 90px}
+.ib.on{background:#e3eee7;color:#1d4d36}
+body.full .nav{width:30px}
+#fab{position:fixed;left:10px;bottom:12px;z-index:12;display:flex;flex-direction:column;gap:8px}
+.fbtn{width:44px;height:44px;border-radius:50%;background:rgba(255,253,246,.92);border:1px solid #e3d8bd;color:#1d4d36;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,.12)}
+.fbtn svg{width:21px;height:21px}
+.fbtn.on{background:#1d4d36;color:#fff}
+.fbtn.mic2{width:52px;height:52px;background:#1d4d36;color:#fff;border:0}
+.fbtn.mic2.live{background:var(--red);animation:ring 1.4s infinite}
+#spread.loading .line{position:relative}
+#spread.loading .line .w{visibility:hidden}
+#spread.loading .line::before{content:"";position:absolute;left:2%;right:2%;top:36%;bottom:36%;border-radius:8px;background:linear-gradient(90deg,rgba(61,138,69,.06),rgba(61,138,69,.15),rgba(61,138,69,.06));background-size:200% 100%;animation:shim 1.2s linear infinite}
+#spread.loading .line.center::before{left:12%;right:12%}
+@keyframes shim{to{background-position:-200% 0}}
+/* ===== clean reading theme ===== */
+:root{--pg:#fcf6ec;--pg-ink:#1b1a17;--pg-soft:#b39470;--pg-line:#a8865f;--pg-mark:#8a6a45}
+body.dark{--pg:#0e0e0e;--pg-ink:#e6e6e6;--pg-soft:#7c7c7c;--pg-line:#8a8a8a;--pg-mark:#bdbdbd}
+#main{background:var(--pg)!important}
+.page,.page.right,.page.left,.page.single{background:var(--pg)!important;box-shadow:none!important}
+#spread{box-shadow:none!important}
+.page.right::after{left:0;width:26px;background:linear-gradient(to right,rgba(120,90,50,.10),transparent)}
+.page.left::after{right:0;width:26px;background:linear-gradient(to left,rgba(120,90,50,.10),transparent)}
+body.dark .page.right::after{background:linear-gradient(to right,rgba(255,255,255,.05),transparent)}
+body.dark .page.left::after{background:linear-gradient(to left,rgba(255,255,255,.05),transparent)}
+.tag{color:var(--pg-soft)!important;font-family:var(--ui)!important;font-weight:600;border:0!important;box-shadow:none!important;background:none!important}
+.pnum2{color:var(--pg-soft)!important;font-family:var(--ui)!important;font-weight:600;border:0!important;background:none!important}
+.line{color:var(--pg-ink)!important}
+.basm{color:var(--pg-ink)!important}
+.w.e{color:var(--pg-mark)!important}
+.sura-h span{color:var(--pg-ink)!important;position:relative}
+svg.sh *{fill:none;stroke:var(--pg-line);stroke-width:1.1}
+svg.sh .t{stroke-width:.6;opacity:.7}
+svg.sh .c{fill:var(--pg);stroke-width:1}
+svg.sh .f{fill:var(--pg-line)}
+body.dark #top,body.dark #bot{background:#161616;border-color:#262626;color:#ddd}
+body.dark #top .sura{color:#eee} body.dark .tool,body.dark .ib{color:#cfcfcf}
+body.dark .hide .w.h:not(.e){background:rgba(255,255,255,.07)}
+#spread.loading .line::before{background:linear-gradient(90deg,rgba(168,134,95,.07),rgba(168,134,95,.17),rgba(168,134,95,.07))!important;background-size:200% 100%!important}
+#locating{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#1d4d36;color:#fff;padding:9px 16px;border-radius:14px;font-size:14.5px;z-index:8;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<pattern id="arab" width="18" height="18" patternUnits="userSpaceOnUse">
+<rect width="18" height="18" fill="#d9ecd0"/>
+<path d="M0 9C4.5 4 4.5 4 9 0M9 18C13.5 13 13.5 13 18 9M0 9C4.5 14 4.5 14 9 18M9 0C13.5 5 13.5 5 18 9" fill="none" stroke="#3d8a45" stroke-width="1.3"/>
+<g transform="translate(9 9)"><circle r="3.4" fill="#ecb2cd"/><path d="M0-4.6C1.2-2.8 1.2-2.8 0-1.4C-1.2-2.8-1.2-2.8 0-4.6ZM0 4.6C1.2 2.8 1.2 2.8 0 1.4C-1.2 2.8-1.2 2.8 0 4.6ZM-4.6 0C-2.8-1.2-2.8-1.2-1.4 0C-2.8 1.2-2.8 1.2-4.6 0ZM4.6 0C2.8-1.2 2.8-1.2 1.4 0C2.8 1.2 2.8 1.2 4.6 0Z" fill="#d77aa5"/><circle r="1.3" fill="#9c3b6a"/></g>
+<circle cx="0" cy="0" r="1.6" fill="#3d8a45"/><circle cx="18" cy="0" r="1.6" fill="#3d8a45"/><circle cx="0" cy="18" r="1.6" fill="#3d8a45"/><circle cx="18" cy="18" r="1.6" fill="#3d8a45"/>
+</pattern>
+<pattern id="arab2" width="22" height="22" patternUnits="userSpaceOnUse">
+<rect width="22" height="22" fill="#4b9a4f"/>
+<path d="M0 11C5 5 6 5 11 11S17 17 22 11" fill="none" stroke="#cfe8c4" stroke-width="1.2"/>
+<path d="M0 11C5 17 6 17 11 11S17 5 22 11" fill="none" stroke="#2f7436" stroke-width="1"/>
+<g transform="translate(11 11)"><circle r="3.6" fill="#f0bfd6" stroke="#fff" stroke-width=".6"/><circle r="1.4" fill="#b2477d"/></g>
+</pattern></defs></svg>
+<div id="loading"><div class="t">مصحف الوجهين</div><div class="spin"></div><div class="s" id="loadMsg">جاري تحميل المصحف...</div></div>
+<div id="app">
+  <div id="top">
+    <button class="ib" id="bIndex2" aria-label="الفهرس"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <div class="sura" id="tSura"></div>
+    <div class="mid" id="tMid"></div>
+    <div class="juz" id="tJuz"></div>
+    <button class="ib" id="bZoom" aria-label="تكبير على عرض الشاشة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5M11 8v6M8 11h6"/></svg></button>
+    <button class="ib" id="bFull" aria-label="تكبير"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+  <div id="recite" class="hidden">
+    <span class="dot"></span>
+    <span class="msg hidden" id="reciteMsg">أسمعك الحين، ابدأ التلاوة</span>
+    <textarea id="reciteBox" lang="ar" dir="rtl" inputmode="text" placeholder="بدّل الكيبورد للعربي 🌐 ثم اضغط 🎤" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+    <span class="stat" id="reciteStat"></span>
+    <button class="stop" id="bStopRec">إنهاء</button>
+  </div>
+  <div id="main">
+    <button class="nav" id="navPrev" aria-label="السابق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></button>
+    <div id="spread"></div>
+    <button class="nav" id="navNext" aria-label="التالي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg></button>
+  </div>
+  <div id="bot">
+    <button class="tool" id="bIndex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>الفهرس</button>
+    <button class="tool" id="bWird"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14l2.5 2.5L16 12"/></svg>وِردي<span class="bdg hidden" id="dueBadge"></span></button>
+    <button class="tool" id="bHide"><svg id="eyeIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span id="hideLbl">إخفاء</span></button>
+    <button class="mic" id="bRec" aria-label="سمّع"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/></svg><span class="mic-lbl" id="micLbl">سمّع</span></button>
+    <button class="tool" id="bHint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>تلميح</button>
+    <button class="tool" id="bErr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>الأخطاء<span class="bdg hidden" id="errBadge"></span></button>
+    <button class="tool" id="bMore"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>المزيد</button>
+  </div>
+</div>
+<div id="fab" class="hidden">
+  <button class="fbtn" id="fExit" aria-label="تصغير"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
+  <button class="fbtn" id="fZoom" aria-label="تكبير"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5M11 8v6M8 11h6"/></svg></button>
+  <button class="fbtn" id="fHide" aria-label="إخفاء"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button class="fbtn mic2" id="fMic" aria-label="سمّع"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/></svg></button>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const JUZ_START = [1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582];
+const JUZ_NAMES = ["الأول","الثاني","الثالث","الرابع","الخامس","السادس","السابع","الثامن","التاسع","العاشر","الحادي عشر","الثاني عشر","الثالث عشر","الرابع عشر","الخامس عشر","السادس عشر","السابع عشر","الثامن عشر","التاسع عشر","العشرون","الحادي والعشرون","الثاني والعشرون","الثالث والعشرون","الرابع والعشرون","الخامس والعشرون","السادس والعشرون","السابع والعشرون","الثامن والعشرون","التاسع والعشرون","الثلاثون"];
+const QURAN_URL = "https://cdn.jsdelivr.net/npm/quran-json@3.1.2/dist/quran.json/+esm";
+const AR = "٠١٢٣٤٥٦٧٨٩";
+const ar = n => String(n).replace(/[0-9]/g, d => AR[d]);
+const $ = s => document.querySelector(s);
+const ymd = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const today = () => ymd(new Date());
+const addDays = (ds, n) => { const d = new Date(ds+"T12:00:00"); d.setDate(d.getDate()+n); return ymd(d); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let HAFS = false; // true when the mushaf font file is available
+
+/* ================= data ================= */
+let SURAS = [], TXT = [], ISEND = [], VS = [], VA = [], NORM = [], OPT = [];
+let WORDS = [], WIDX = null; const SKIDX = new Map();
+const wkey = x => x.replace(/[اءويه]/g,"") || x;
+let VERSE_START = {}, PAGES = [], SURA_PAGE = {}, BASMALA = "", TOTAL = 0;
+
+const SURA_NAMES = "الفاتحة|البقرة|آل عمران|النساء|المائدة|الأنعام|الأعراف|الأنفال|التوبة|يونس|هود|يوسف|الرعد|إبراهيم|الحجر|النحل|الإسراء|الكهف|مريم|طه|الأنبياء|الحج|المؤمنون|النور|الفرقان|الشعراء|النمل|القصص|العنكبوت|الروم|لقمان|السجدة|الأحزاب|سبأ|فاطر|يس|الصافات|ص|الزمر|غافر|فصلت|الشورى|الزخرف|الدخان|الجاثية|الأحقاف|محمد|الفتح|الحجرات|ق|الذاريات|الطور|النجم|القمر|الرحمن|الواقعة|الحديد|المجادلة|الحشر|الممتحنة|الصف|الجمعة|المنافقون|التغابن|الطلاق|التحريم|الملك|القلم|الحاقة|المعارج|نوح|الجن|المزمل|المدثر|القيامة|الإنسان|المرسلات|النبأ|النازعات|عبس|التكوير|الانفطار|المطففين|الانشقاق|البروج|الطارق|الأعلى|الغاشية|الفجر|البلد|الشمس|الليل|الضحى|الشرح|التين|العلق|القدر|البينة|الزلزلة|العاديات|القارعة|التكاثر|العصر|الهمزة|الفيل|قريش|الماعون|الكوثر|الكافرون|النصر|المسد|الإخلاص|الفلق|الناس".split("|");
+const MEDINAN = new Set([2,3,4,5,8,9,13,22,24,33,47,48,49,55,57,58,59,60,61,62,63,64,65,66,76,98,99,110]);
+let CODE = [];
+function buildFromData(d){
+  CODE = d.c; TXT = d.t; VS = d.s; VA = d.a; TOTAL = CODE.length;
+  for (let g=0; g<TOTAL; g++){ ISEND[g] = d.e[g]==="1"; }
+  for (let i=1;i<=114;i++) SURAS[i] = {id:i, name:SURA_NAMES[i-1], total:0, type: MEDINAN.has(i) ? "medinan" : "meccan"};
+  for (let g=0; g<TOTAL; g++){ if (ISEND[g]) SURAS[VS[g]].total = Math.max(SURAS[VS[g]].total, VA[g]); else if (!((VS[g]+":"+VA[g]) in VERSE_START)) VERSE_START[VS[g]+":"+VA[g]] = g; }
+  let k = 0;
+  for (let g=0; g<TOTAL; g++){
+    NORM[g] = ISEND[g] ? "" : norm(TXT[g]);
+    if (!ISEND[g]){ const first = g===0 || ISEND[g-1]; OPT[g] = first && VA[g]===1 && /\u0653/.test(TXT[g]) && NORM[g].length<=5; }
+  }
+  BASMALA = []; for (let g=0; !ISEND[g]; g++) BASMALA.push(TXT[g]); BASMALA = BASMALA.join(" ");
+  WIDX = new Int32Array(TOTAL).fill(-1);
+  for (let i=0;i<TOTAL;i++) if (!ISEND[i]){ WIDX[i] = WORDS.length; WORDS.push(i); const kk = wkey(NORM[i]); let a = SKIDX.get(kk); if (!a){ a=[]; SKIDX.set(kk,a); } a.push(WIDX[i]); }
+  d.p.forEach((toks, pi) => {
+    const p = pi+1, P = {lines:[], first:null, last:null};
+    for (const t of toks){
+      if (t[0]==="S"){ const su = +t.slice(1); P.lines.push({t:"S", sura:su}); if (!SURA_PAGE[su]) SURA_PAGE[su] = p; }
+      else if (t==="B") P.lines.push({t:"B"});
+      else { const [a,b] = t.split("-").map(Number); P.lines.push({t:"W", start:a, end:b}); if (P.first===null) P.first=a; P.last=b-1; }
+    }
+    PAGES[p] = P;
+  });
+  SURA_PAGE[1] = 1;
+}
+/* per-page mushaf fonts (King Fahd Complex QCF v2), shipped 4 pages per pack */
+const FONT_P = {}, PACK = {};
+function loadPack(k){
+  if (!PACK[k]) PACK[k] = fetch(`k/k${k}.woff2`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(buf => {
+    const h = new Uint32Array(buf, 0, 5); let off = 20; const out = {};
+    for (let i=0;i<h[0];i++){ const p = 4*k-3+i; out[p] = buf.slice(off, off+h[1+i]); off += h[1+i]; }
+    return out;
+  });
+  return PACK[k];
+}
+function pageFont(p){
+  if (!FONT_P[p]) FONT_P[p] = loadPack(Math.ceil(p/4)).then(m => new FontFace("qcf"+p, m[p]).load()).then(f => { document.fonts.add(f); return true; }).catch(() => false);
+  return FONT_P[p];
+}
+function ensureFonts(pages){ return Promise.all(pages.map(pageFont)); }
+function pageOfG(g){ let lo=1,hi=604; while(lo<hi){ const m=(lo+hi+1)>>1; if (PAGES[m].first<=g) lo=m; else hi=m-1; } return lo; }
+function juzOf(p){ let j=1; for (let i=0;i<30;i++) if (JUZ_START[i]<=p) j=i+1; return j; }
+function surasOnPage(p){ const P=PAGES[p], out=[]; for (let g=P.first; g<=P.last; g++) if(!out.includes(VS[g])) out.push(VS[g]); return out; }
+
+
+/* ================= text matching ================= */
+function norm(s){
+  return String(s)
+    .replace(/[ؐ-ًؚ-ٰٟۖ-ۭـ]/g,"")
+    .replace(/[ٱأإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي")
+    .replace(/[^ء-ي]/g,"");
+}
+function lev(a,b){
+  const m=a.length,n=b.length; if(!m) return n; if(!n) return m;
+  let prev=[]; for(let j=0;j<=n;j++) prev[j]=j;
+  for(let i=1;i<=m;i++){ const cur=[i]; for(let j=1;j<=n;j++) cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1)); prev=cur; }
+  return prev[n];
+}
+const skel = x => x.replace(/[اءويه]/g,"");
+const simCache = new Map();
+// 0 = same word, 1 = close (speech-recognition noise), 2 = different
+function simScore(a,b){
+  if (a===b) return 0;
+  const key = a+"|"+b; const c = simCache.get(key); if (c!==undefined) return c;
+  let r = 2;
+  const L = Math.max(a.length,b.length), d = lev(a,b);
+  const sa = skel(a), sb = skel(b);
+  if (sa && sa===sb) r = 0;
+  else if (a.replace(/[اء]/g,"")===b.replace(/[اء]/g,"")) r = 0;
+  else if (L<=3) r = (d<=1 && a[0]===b[0]) ? 1 : 2;
+  else if (d/L <= 0.3) r = 0;
+  else if (d/L <= 0.5 || (sa.length>=3 && lev(sa,sb)<=1)) r = 1;
+  simCache.set(key, r); return r;
+}
+function tokenize(text){ return text.split(/[\s،,.؟?!؛:"'()\-]+/).map(norm).filter(Boolean); }
+
+/* Global alignment of spoken tokens against a prefix of the expected words.
+   Extra spoken words (isti'adha, basmala, repeats, noise) are cheap; skipping
+   an expected word or saying a different one is expensive. */
+function align(sp, ex, opt){
+  const n = sp.length, m = Math.min(ex.length, n + 30);
+  const INS = 0.6, DEL = 1.0, SUB = 1.0, CLOSE = 0.35;
+  const D = [], B = [];
+  for (let i=0;i<=n;i++){ D.push(new Float32Array(m+1)); B.push(new Uint8Array(m+1)); }
+  for (let j=1;j<=m;j++){ D[0][j] = D[0][j-1] + (opt[j-1]?0.05:DEL); B[0][j]=2; }
+  for (let i=1;i<=n;i++){
+    D[i][0] = D[i-1][0] + INS; B[i][0]=1;
+    for (let j=1;j<=m;j++){
+      const s = simScore(sp[i-1], ex[j-1]);
+      let best = D[i-1][j-1] + (s===0?0:s===1?CLOSE:(opt[j-1]?0.3:SUB)), bk = s===2?4:3;
+      let v = D[i-1][j] + INS; if (v<best){best=v;bk=1;}
+      v = D[i][j-1] + (opt[j-1]?0.05:DEL); if (v<best){best=v;bk=2;}
+      if (i>=2){ const s2 = simScore(sp[i-2]+sp[i-1], ex[j-1]); if (s2<2){ v = D[i-2][j-1] + (s2?CLOSE:0) + 0.05; if (v<best){best=v;bk=5;} } }
+      if (j>=2){ const s3 = simScore(sp[i-1], ex[j-2]+ex[j-1]); if (s3<2){ v = D[i-1][j-2] + (s3?CLOSE:0) + 0.05; if (v<best){best=v;bk=6;} } }
+      D[i][j]=best; B[i][j]=bk;
+    }
+  }
+  // best end point on the expected side (prefix)
+  let jEnd = 0, bestV = Infinity;
+  for (let j=0;j<=m;j++){ const v = D[n][j] - j*0.001; if (v < bestV){ bestV=v; jEnd=j; } }
+  const st = new Array(jEnd).fill(null), pair = new Array(jEnd).fill(-1);
+  let i=n, j=jEnd;
+  while (i>0 || j>0){
+    const b = B[i][j];
+    if (b===3){ st[j-1]="ok"; pair[j-1]=i-1; i--; j--; }
+    else if (b===4){ st[j-1]= opt[j-1] ? "ok" : "bad"; pair[j-1]=i-1; i--; j--; }
+    else if (b===1){ i--; }
+    else if (b===2){ st[j-1] = opt[j-1] ? "ok" : "skip"; j--; }
+    else if (b===5){ st[j-1]="ok"; pair[j-1]=i-1; i-=2; j--; }
+    else if (b===6){ st[j-1]="ok"; st[j-2]="ok"; pair[j-1]=i-1; pair[j-2]=i-1; i--; j-=2; }
+    else break;
+  }
+  return {st, pair, reached:jEnd};
+}
+
+/* ================= state ================= */
+const DEFAULT_STATE = { v:2, page:1, view:"auto", hide:false, first:false, marksInRead:true, dir:"fwd", newPerDay:1, pages:{}, errors:{}, log:{} };
+let S = JSON.parse(JSON.stringify(DEFAULT_STATE));
+let docRef = null, saving = false, dirty = false, saveTimer = null;
+function lsGet(){ try { return JSON.parse(localStorage.getItem("mushaf2:state")||"null"); } catch(e){ return null; } }
+function lsSet(){ try { localStorage.setItem("mushaf2:state", JSON.stringify(S)); } catch(e){} }
+function save(){ lsSet(); dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 1500); }
+async function flush(){
+  if (!docRef || !dirty || saving) return;
+  saving = true; dirty = false;
+  try { await docRef.set(JSON.parse(JSON.stringify(S))); }
+  catch(e){ if (e && e.code==="unavailable"){ dirty = true; setTimeout(flush, 3000+Math.random()*2000); } else docRef = null; }
+  saving = false; if (dirty) flush();
+}
+function merge(a, b){
+  const out = Object.assign({}, DEFAULT_STATE, a, b);
+  out.errors = Object.assign({}, a.errors||{}, b.errors||{});
+  out.log = Object.assign({}, a.log||{}, b.log||{});
+  const pages = Object.assign({}, a.pages||{});
+  for (const [p, r] of Object.entries(b.pages||{})) if (!pages[p] || (r.last||"") >= (pages[p].last||"")) pages[p] = r;
+  out.pages = pages; return out;
+}
+async function initCloud(){
+  try {
+    const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+    if (!db || !user) return;
+    const id = await user.id(); if (!id) return;
+    const ref = db.doc("data/users/"+id+"/state");
+    const snap = await Promise.race([ref.get(), new Promise(r => setTimeout(() => r(null), 10000))]);
+    if (!snap) return;
+    docRef = ref;
+    if (snap.exists){ S = merge(S, snap.data()||{}); applyAll(); }
+    else { dirty = true; flush(); }
+  } catch(e){ docRef = null; }
+}
+
+/* ================= view ================= */
+let curPage = 1;
+let revealed = new Set(), hinted = new Set(), live = new Map();
+let pen = false, rec = null, dictation = null;
+
+function twoUp(){
+  if (S.view==="two") return true; if (S.view==="one") return false;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  return vw > vh*1.05 && vw >= 700;
+}
+function spreadPages(){
+  if (!twoUp()) return [curPage];
+  const r = curPage%2===1 ? curPage : curPage-1;
+  return r+1<=604 ? [r, r+1] : [r];
+}
+function spreadPagesFor(p){ curPage = p; return spreadPages(); }
+function spreadWords(){ const out=[]; for (const p of spreadPages()){ const P=PAGES[p]; for (let g=P.first; g<=P.last; g++) out.push(g); } return out; }
+
+const CORNER = `<svg viewBox="0 0 26 26"><path d="M2 2h9M2 2v9M2 2l7 7" stroke="#b8914f" stroke-width="1.4" fill="none"/><circle cx="9.5" cy="9.5" r="3" fill="#fff8e6" stroke="#b8914f" stroke-width="1.2"/><circle cx="9.5" cy="9.5" r="1" fill="#b8914f"/></svg>`;
+function suraFrame(W, H, sura){
+  const y0 = H*0.1, y1 = H*0.9, m = H/2, h = y1-y0;
+  const cx = W/2, hw = W*0.3, r = h*0.36;
+  const end = (x, dir) => { const a = x + dir*h*0.55, b = x + dir*h*1.15;
+    return `<circle cx="${a}" cy="${m}" r="${h*0.16}"/><circle cx="${a}" cy="${m}" r="${h*0.06}" class="f"/>
+      <path d="M${x+dir*h*0.15} ${y0+h*0.12}Q${b} ${m} ${x+dir*h*0.15} ${y1-h*0.12}"/>
+      <path d="M${b} ${y0+h*0.12}Q${a} ${m} ${b} ${y1-h*0.12}"/>
+      <path d="M${b+dir*h*0.15} ${m}L${cx - dir*(hw + h*0.25)} ${m}" class="t"/>`; };
+  return `<svg class="sh" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="position:absolute;left:50%;top:0;transform:translateX(-50%)">
+    <rect x=".75" y="${y0}" width="${W-1.5}" height="${h}" rx="2"/>
+    <rect x="3.5" y="${y0+2.75}" width="${W-7}" height="${h-5.5}" rx="1.5" class="t"/>
+    <path d="M${cx-hw} ${y0+h*0.14}H${cx+hw}A${r} ${r} 0 0 1 ${cx+hw} ${y1-h*0.14}H${cx-hw}A${r} ${r} 0 0 1 ${cx-hw} ${y0+h*0.14}Z" class="c"/>
+    ${end(3.5, 1)}${end(W-3.5, -1)}
+  </svg>`;
+}
+let renderSeq = 0;
+function render(){
+  const pages = spreadPages();
+  const seq = ++renderSeq;
+  const ready = pages.every(p => FONT_P[p] && FONT_P[p].done);
+  if (!ready){
+    // draw the page with the words masked while its mushaf font downloads
+    renderNow(true);
+    ensureFonts(pages).then(() => { pages.forEach(p => FONT_P[p].done = true); if (seq === renderSeq) renderNow(); });
+  } else renderNow();
+  // warm up the next and previous spreads
+  setTimeout(() => { const a = pages[0], b = pages[pages.length-1]; [b+1,b+2,b+3,b+4,a-1,a-2].filter(x=>x>=1&&x<=604).forEach(pageFont); }, 400);
+}
+function renderNow(loading){
+  const pages = spreadPages(), two = pages.length===2;
+  const sp = $("#spread"); sp.innerHTML = "";
+  sp.classList.toggle("loading", !!loading);
+  const main = $("#main");
+  const full = document.body.classList.contains("full");
+  const zoom = !!S.zoom && two;
+  main.classList.toggle("scroll", zoom);
+  const W = main.clientWidth - (zoom ? 64 : full ? 40 : (two ? 70 : 90)), H = zoom ? 99999 : main.clientHeight - (full ? 2 : 8);
+  const ratio = 0.655;
+  let ph = Math.min(H, two ? W/(2*ratio) : W/ratio); ph = Math.max(ph, 240);
+  const pw = ph*ratio;
+  for (const p of pages){
+    const el = document.createElement("div");
+    el.className = "page " + (two ? (p%2===1 ? "right" : "left") : "single");
+    el.style.width = pw+"px"; el.style.height = ph+"px";
+    buildPage(p, el, pw, ph);
+    sp.appendChild(el);
+  }
+  if (!loading) fitLines(); else document.querySelectorAll("#spread .line").forEach(l => { l.style.fontSize = (parseFloat(l.style.fontSize)*0.62)+"px"; });
+  applyStates(); updateTop();
+  S.page = curPage; save();
+}
+function buildPage(p, el, pw, ph){
+  const P = PAGES[p];
+  const mt = ph*0.055, mb = ph*0.05, ms = ph*0.03, band = 0;
+  const x0 = ms, y0 = mt, y1 = ph-mb;
+  const tf = ph*0.02;
+  const sname = SURAS[surasOnPage(p)[0]].name;
+  el.insertAdjacentHTML("beforeend", `<div class="tag" style="top:${mt*0.28}px;right:${x0}px;font-size:${tf}px">الجزء ${ar(juzOf(p))}</div><div class="tag" style="top:${mt*0.28}px;left:${x0}px;font-size:${tf}px">${esc(sname)}</div>
+    <div class="pnum2" style="bottom:${mb*0.1}px;font-size:${ph*0.022}px">${ar(p)}</div>`);
+  const box = document.createElement("div"); box.className="lines";
+  const pad = ph*0.008;
+  const top = y0 + pad, bottom = (ph - y1) + pad, side = x0 + pad + pw*0.012;
+  box.style.top = top+"px"; box.style.bottom = bottom+"px"; box.style.left = side+"px"; box.style.right = side+"px";
+  const lw = pw - 2*side;
+  const lh = (ph - top - bottom) / 15;
+  const fs = lh * 0.62;
+  const special = p<=2;
+  if (special){ box.style.left = (pw*0.19)+"px"; box.style.right = (pw*0.19)+"px"; }
+  for (const L of P.lines){
+    const d = document.createElement("div");
+    if (L.t==="S"){
+      d.className="sura-h"; d.style.height=lh+"px";
+      const W = special ? pw*0.62 : lw, H = lh;
+      d.innerHTML = suraFrame(W, H, L.sura) + `<span style="font-size:${fs*0.82}px;font-family:var(--q)">سُورَةُ ${esc(SURAS[L.sura].name)}</span>`;
+    } else if (L.t==="B"){
+      d.className="basm"; d.style.height=lh+"px"; d.style.fontSize=fs+"px";
+      d.innerHTML = `<span>${BASMALA}</span>`;
+    } else {
+      d.className = "line" + (special ? " center" : ""); d.style.height=lh+"px"; d.style.fontSize=fs+"px";
+      d.style.fontFamily = `qcf${p}`;
+      let h = ""; for (let g=L.start; g<L.end; g++) h += `<span class="w${ISEND[g]?" e":""}" data-g="${g}">${CODE[g]}</span>`;
+      d.innerHTML = h;
+    }
+    box.appendChild(d);
+  }
+  el.appendChild(box);
+}
+function fitLines(){
+  // Mushaf glyph lines are designed to share one width: pick the size where the widest line fits,
+  // then spread the small remainder between words, like the printed page.
+  const lines = [...document.querySelectorAll("#spread .line")];
+  const meas = l => { let sw = 0; for (const c of l.children) sw += c.getBoundingClientRect().width; return sw + Math.max(0, l.children.length-1) * parseFloat(l.style.fontSize) * 0.12; };
+  const full = lines.filter(l => !l.classList.contains("center"));
+  const need = full.map(l => l.clientWidth / Math.max(1, meas(l)));
+  const target = need.length ? Math.min(1.25, Math.min(...need) * 0.995) : 1;
+  for (const l of lines) l.style.fontSize = (parseFloat(l.style.fontSize) * (l.classList.contains("center") ? Math.min(1, target) : target)) + "px";
+  for (const l of full){ const w = meas(l); if (w < l.clientWidth * 0.8) { l.style.justifyContent = "center"; l.style.gap = ".25em"; } }
+  document.querySelectorAll("#spread .basm").forEach(b => { const c = b.firstElementChild; if (c){ const r = b.clientWidth / Math.max(1, c.getBoundingClientRect().width); if (r < 1) b.style.fontSize = (parseFloat(b.style.fontSize)*r*0.98)+"px"; } });
+}
+function updateTop(){
+  const pages = spreadPages(); const p = pages[0];
+  $("#tSura").textContent = "سورة " + SURAS[surasOnPage(p)[0]].name;
+  $("#tMid").textContent = pages.length===2 ? `صفحة ${ar(pages[0])} - ${ar(pages[1])}` : `صفحة ${ar(p)}`;
+  $("#tJuz").textContent = "الجزء " + ar(juzOf(p));
+}
+
+/* ---------- word states ---------- */
+const testing = () => S.hide;
+function isFirstWordOfLine(g){ const P=PAGES[pageOfG(g)]; return P.lines.some(L => L.t==="W" && (L.start===g || (ISEND[L.start] && L.start+1===g))); }
+function isShown(g){ return revealed.has(g) || hinted.has(g) || live.has(g) || (S.first && isFirstWordOfLine(g)); }
+function applyStates(){
+  const sp = $("#spread");
+  const follow = !!rec && !S.hide;
+  sp.classList.toggle("hide", testing());
+  sp.classList.toggle("follow", follow);
+  sp.classList.toggle("marks", (!testing() && S.marksInRead) || pen);
+  sp.querySelectorAll(".w").forEach(el => {
+    const g = +el.dataset.g;
+    el.classList.remove("h","ok","bad","hint","mk-w","mk-h","cur","fok","now");
+    const e = S.errors[g]; if (e && !rec) el.classList.add(e.t==="h" ? "mk-h" : "mk-w");
+    if (follow){ const lv = live.get(g); if (lv==="ok") el.classList.add("fok"); else if (lv==="bad"||lv==="skip") el.classList.add("bad"); return; }
+    if (!testing()) return;
+    const lv = live.get(g);
+    if (lv){ el.classList.add(lv==="skip" ? "bad" : lv); return; }
+    if (hinted.has(g)){ el.classList.add("hint"); return; }
+    if (ISEND[g]){ if (isShown(g-1)) return; el.classList.add("h"); return; }
+    if (isShown(g)) { el.classList.add("ok"); return; }
+    el.classList.add("h");
+  });
+  if (rec && !rec.locating){ const g = rec.words[rec.base + (rec.reached||0)]; const el = g!=null && sp.querySelector(`.w[data-g="${g}"]`); if (el) el.classList.add("now"); }
+  if (testing() && !rec){ const g = nextHidden(); if (g!=null){ const el = sp.querySelector(`.w[data-g="${g}"]`); if (el) el.classList.add("cur"); } }
+  // tools
+  $("#bHide").classList.toggle("on", S.hide); $("#fHide").classList.toggle("on", S.hide); $("#fMic").classList.toggle("live", !!rec);
+  $("#hideLbl").textContent = S.hide ? "إظهار" : "إخفاء";
+  $("#bHint").style.opacity = S.hide ? 1 : .4;
+}
+function nextHidden(){ for (const g of spreadWords()){ if (!ISEND[g] && !isShown(g)) return g; } return null; }
+
+/* ================= navigation ================= */
+function go(p, flashG){
+  p = Math.max(1, Math.min(604, p));
+  if (rec) stopRecite(true);
+  curPage = p; revealed.clear(); hinted.clear(); live.clear(); render(); $("#main").scrollTop = 0;
+  if (flashG!=null) ensureFonts(spreadPages()).then(() => setTimeout(() => { const el = document.querySelector(`#spread .w[data-g="${flashG}"]`); if (el){ el.classList.add("jump"); setTimeout(()=>el.classList.remove("jump"), 4000); } }, 60));
+}
+function step(dir){ const ps = spreadPages(); go(ps[0] + dir*ps.length); }
+$("#navNext").onclick = () => step(1);
+$("#navPrev").onclick = () => step(-1);
+document.addEventListener("keydown", e => { if (/TEXTAREA|INPUT|SELECT/.test(e.target.tagName)) return; if (e.key==="ArrowLeft") step(1); if (e.key==="ArrowRight") step(-1); });
+(function(){
+  let x0=null, y0=0, t0=0; const m = $("#main");
+  m.addEventListener("touchstart", e => { if (e.touches.length!==1){ x0=null; return; } x0=e.touches[0].clientX; y0=e.touches[0].clientY; t0=Date.now(); }, {passive:true});
+  m.addEventListener("touchend", e => { if (x0===null) return; const t=e.changedTouches[0]; const dx=t.clientX-x0, dy=t.clientY-y0; x0=null;
+    if (Math.abs(dx)>60 && Math.abs(dy)<70 && Date.now()-t0<800) step(dx>0 ? 1 : -1); }, {passive:true});
+})();
+
+/* ================= tools ================= */
+$("#bHide").onclick = () => { if (rec) stopRecite(true); S.hide = !S.hide; save(); revealed.clear(); hinted.clear(); live.clear(); applyStates(); toast(S.hide ? "الآيات مخفية. اضغط سمّع وابدأ، أو اضغط على أي كلمة لكشفها" : "رجعت الآيات ظاهرة"); };
+$("#bHint").onclick = () => {
+  if (!S.hide){ toast("التلميح يشتغل لما تكون الآيات مخفية"); return; }
+  const g = rec ? (rec.words[rec.base + (rec.reached||0)]) : nextHidden();
+  if (g==null) return toast("انكشفت الصفحات كاملة");
+  hinted.add(g); addError(g,"h"); if (rec) onRecite(); else applyStates();
+};
+$("#spread").addEventListener("click", e => {
+  const el = e.target.closest(".w"); if (!el) return;
+  const g = +el.dataset.g;
+  if (!testing()){
+    if (!pen || ISEND[g]) return;
+    if (S.errors[g]) delete S.errors[g]; else S.errors[g] = {c:1, t:"w", d:today()};
+    save(); applyStates(); updateBadges(); return;
+  }
+  if (ISEND[g]){ const g0 = VERSE_START[VS[g]+":"+VA[g]]; for (let x=g0; x<g; x++) if (!isShown(x)) revealed.add(x); applyStates(); return; }
+  if (!isShown(g)){ hinted.add(g); addError(g,"h"); if (rec) onRecite(); else applyStates(); return; }
+  if (!rec){ if (S.errors[g] && S.errors[g].t==="w"){ delete S.errors[g]; toast("أزيلت علامة الخطأ"); } else { S.errors[g] = {c:1,t:"w",d:today()}; toast("تم تعليم الكلمة كخطأ"); } save(); updateBadges(); applyStates(); }
+});
+function addError(g, t){ const e = S.errors[g]; if (e){ e.c++; e.d=today(); if (t==="w") e.t="w"; } else S.errors[g] = {c:1, t, d:today()}; save(); updateBadges(); }
+
+$("#bMore").onclick = (ev) => {
+  const r = ev.currentTarget.getBoundingClientRect();
+  const m = document.createElement("div"); m.className = "menu";
+  m.innerHTML = `
+    <button data-a="rate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>سجّل مراجعة هذي الصفحات</button>
+    <button data-a="first"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6H10M20 12H14M20 18H10"/></svg>${S.first ? "إخفاء أوائل الأسطر" : "إظهار أوائل الأسطر"}</button>
+    <button data-a="pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>${pen ? "إيقاف تعليم الأخطاء" : "تعليم خطأ بيدي"}</button>
+    <button data-a="view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="8" height="16" rx="1"/><rect x="13" y="4" width="8" height="16" rx="1"/></svg>${twoUp() ? "عرض وجه واحد" : "عرض وجهين"}</button>
+    <button data-a="dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>${S.dark ? "الوضع الفاتح" : "الوضع الداكن"}</button>
+    <button data-a="full"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>تكبير الصفحات (ملء الشاشة)</button>
+    <hr><button data-a="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>الإعدادات</button>`;
+  m.style.bottom = (window.innerHeight - r.top + 8) + "px"; m.style.left = Math.max(8, r.left - 150) + "px";
+  const bg = document.createElement("div"); bg.style.cssText = "position:fixed;inset:0;z-index:24";
+  const close = () => { m.remove(); bg.remove(); };
+  bg.onclick = close;
+  m.onclick = e => { const b = e.target.closest("[data-a]"); if (!b) return; close();
+    const a = b.dataset.a;
+    if (a==="rate") openRate();
+    if (a==="first"){ S.first = !S.first; save(); applyStates(); }
+    if (a==="pen"){ pen = !pen; if (pen && S.hide){ S.hide=false; } applyStates(); toast(pen ? "اضغط على أي كلمة لتعليمها خطأ" : "توقف تعليم الأخطاء"); }
+    if (a==="view"){ S.view = twoUp() ? "one" : "two"; save(); render(); }
+    if (a==="set") openSettings();
+    if (a==="full") setFull(true);
+    if (a==="dark"){ S.dark = !S.dark; save(); document.body.classList.toggle("dark", S.dark); }
+  };
+  document.body.append(bg, m);
+};
+
+/* ================= recitation ================= */
+function startRecite(){
+  if (rec) return;
+  const words = spreadWords().filter(g => !ISEND[g]);
+  let base = words.findIndex(g => !isShown(g)); if (base < 0){ revealed.clear(); hinted.clear(); base = 0; }
+  rec = { words, base, tokOff:0, finals:"", partial:"", dict:false, statuses:new Map(), reached:0, total:{ok:0,bad:0}, locating:true };
+  $("#bRec").classList.add("live"); $("#micLbl").textContent = "إيقاف";
+  $("#recite").classList.remove("hidden"); $("#bot").classList.add("hidden");
+  $("#reciteBox").value = ""; $("#reciteStat").textContent = "";
+  if (dictation){
+    rec.dict = true; $("#reciteBox").classList.add("hidden"); $("#reciteMsg").classList.remove("hidden");
+    try { const pr = dictation.start(); if (pr && pr.catch) pr.catch(() => useKeyboard(true)); } catch(e){ useKeyboard(true); }
+  } else if (STANDALONE && S.engine !== "device" && navigator.mediaDevices && window.Worker) startTarteel();
+  else if (SR && !srBlocked) startSR();
+  else useKeyboard(false);
+  applyStates(); refit();
+}
+/* ================= Tarteel model (tarteel-ai/whisper-base-ar-quran, Apache-2.0) =================
+   Runs fully on the device with transformers.js. Used when the app is opened from its own link
+   (inside Claude the microphone is blocked). ONNX export: iqbalaesthetic/Basira. */
+const STANDALONE = !(window.claude && window.claude.use);
+const TM = { worker:null, ready:false, loading:false, failed:false, pct:0, busy:false, queue:[], cbs:{}, id:0 };
+const TM_WORKER_SRC = `
+import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
+env.allowLocalModels = false;
+let asr = null;
+async function load(){
+  let device = "wasm", dtype = "q8";
+  try {
+    if (self.navigator && navigator.gpu){
+      const ad = await navigator.gpu.requestAdapter();
+      if (ad){ device = "webgpu"; dtype = ad.features.has("shader-f16") ? "fp16" : "q4"; }
+    }
+  } catch(e){}
+  const opts = { device, dtype, progress_callback: p => { if (p.status === "progress" && p.total) self.postMessage({type:"progress", file:p.file, loaded:p.loaded, total:p.total}); } };
+  try { asr = await pipeline("automatic-speech-recognition", "iqbalaesthetic/Basira", opts); }
+  catch(e){ asr = await pipeline("automatic-speech-recognition", "iqbalaesthetic/Basira", { device:"wasm", dtype:"q8", progress_callback: opts.progress_callback }); device = "wasm"; }
+  self.postMessage({type:"ready", device});
+}
+self.onmessage = async e => {
+  const m = e.data;
+  if (m.type === "load"){ try { await load(); } catch(err){ self.postMessage({type:"error", msg: String(err && err.message || err)}); } return; }
+  if (m.type === "run"){
+    try {
+      const out = await asr(m.audio, { language:"arabic", task:"transcribe", return_timestamps:false });
+      self.postMessage({type:"text", id:m.id, text: (out && out.text) || ""});
+    } catch(err){ self.postMessage({type:"text", id:m.id, text:"", err:String(err)}); }
+  }
+};`;
+function tmLoad(){
+  if (TM.worker || TM.failed) return;
+  TM.loading = true; TM.files = {};
+  try {
+    TM.worker = new Worker(URL.createObjectURL(new Blob([TM_WORKER_SRC], {type:"text/javascript"})), {type:"module"});
+  } catch(e){ TM.failed = true; TM.loading = false; return; }
+  TM.worker.onmessage = e => {
+    const m = e.data;
+    if (m.type === "progress"){ TM.files[m.file] = [m.loaded, m.total]; let a=0,b=0; for (const k in TM.files){ a+=TM.files[k][0]; b+=TM.files[k][1]; } TM.pct = b ? Math.round(100*a/b) : 0; tmStatus(); }
+    else if (m.type === "ready"){ TM.ready = true; TM.loading = false; TM.device = m.device; tmStatus(); tmPump(); }
+    else if (m.type === "error"){ TM.failed = true; TM.loading = false; tmStatus(); if (rec && rec.tm) { tmStop(); if (SR && !srBlocked) startSR(); else useKeyboard(true); toast("ما قدرت أحمّل نموذج ترتيل، رجعت لتعرّف الجهاز"); } }
+    else if (m.type === "text"){ TM.busy = false; const cb = TM.cbs[m.id]; delete TM.cbs[m.id]; if (cb) cb(m.text); tmPump(); }
+  };
+  TM.worker.postMessage({type:"load"});
+}
+function tmRun(audio, cb){ const id = ++TM.id; TM.cbs[id] = cb; TM.queue.push({id, audio}); tmPump(); }
+function tmPump(){ if (!TM.ready || TM.busy || !TM.queue.length) return; const j = TM.queue.shift(); TM.busy = true; TM.worker.postMessage({type:"run", id:j.id, audio:j.audio}, [j.audio.buffer]); }
+function tmStatus(){
+  if (!rec || !rec.tm) return;
+  const m = $("#reciteMsg");
+  if (TM.loading) m.textContent = `أحمّل نموذج ترتيل لأول مرة... ${ar(TM.pct)}٪ (بعدها يشتغل بدون تحميل)`;
+  else if (TM.ready) m.textContent = "نموذج ترتيل يسمعك الحين، ابدأ التلاوة";
+}
+/* microphone capture + simple voice-activity segmentation */
+async function startTarteel(){
+  rec.dict = true; rec.tm = { segs:[], segLen:0, lastRun:0, speech:false, silentMs:0, noise:0.004, partialId:0, base:"" };
+  $("#reciteBox").classList.add("hidden"); $("#reciteMsg").classList.remove("hidden");
+  tmLoad(); tmStatus();
+  const T = rec.tm;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  let ctx; try { ctx = new AC({sampleRate:16000}); } catch(err){ ctx = new AC(); }
+  try { ctx.resume(); } catch(err){}
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1, echoCancellation:true, noiseSuppression:true, autoGainControl:true}}); }
+  catch(e){ try { ctx.close(); } catch(err){} rec.tm = null; if (SR && !srBlocked) startSR(); else useKeyboard(true); toast("ما وصلني إذن الميكروفون"); return; }
+  if (!rec || rec.tm !== T){ stream.getTracks().forEach(t => t.stop()); try { ctx.close(); } catch(err){} return; }
+  try { await ctx.resume(); } catch(err){}
+  const src = ctx.createMediaStreamSource(stream);
+  const proc = ctx.createScriptProcessor(4096, 1, 1);
+  const ratio = ctx.sampleRate / 16000;
+  proc.onaudioprocess = ev => {
+    if (!rec || rec.tm !== T) return;
+    const inp = ev.inputBuffer.getChannelData(0);
+    let chunk;
+    if (Math.abs(ratio-1) < 0.01) chunk = new Float32Array(inp);
+    else { const n = Math.floor(inp.length/ratio); chunk = new Float32Array(n); for (let i=0;i<n;i++) chunk[i] = inp[Math.floor(i*ratio)]; }
+    let s = 0; for (let i=0;i<chunk.length;i++) s += chunk[i]*chunk[i];
+    const rms = Math.sqrt(s/chunk.length), ms = chunk.length/16;
+    const voiced = rms > Math.max(0.012, T.noise*3);
+    if (!voiced) T.noise = T.noise*0.95 + rms*0.05;
+    if (voiced){ T.speech = true; T.silentMs = 0; } else T.silentMs += ms;
+    if (T.speech || T.segLen > 0){ T.segs.push(chunk); T.segLen += chunk.length; }
+    const now = performance.now();
+    const endOfPhrase = T.speech && T.silentMs >= 650;
+    if (T.segLen >= 16000*12 || (endOfPhrase && T.segLen > 16000*0.6)) tmFinal(T);
+    else if (T.speech && T.segLen >= 16000 && now - T.lastRun > 1300 && !TM.busy && TM.ready && !TM.queue.length){ T.lastRun = now; tmPartial(T); }
+    if (!T.speech && T.segLen === 0) {} // idle
+  };
+  src.connect(proc); proc.connect(ctx.destination);
+  T.ctx = ctx; T.stream = stream; T.proc = proc;
+}
+function tmJoin(T){ const a = new Float32Array(T.segLen); let o=0; for (const c of T.segs){ a.set(c, o); o += c.length; } return a; }
+function tmPartial(T){
+  const id = ++T.partialId;
+  tmRun(tmJoin(T), text => { if (!rec || rec.tm !== T || id !== T.partialId) return; rec.partial = text; rec.finals = T.base; onRecite(); });
+}
+function tmFinal(T){
+  const audio = tmJoin(T); T.segs = []; T.segLen = 0; T.speech = false; T.silentMs = 0; T.partialId++;
+  tmRun(audio, text => { if (!rec || rec.tm !== T) return; T.base += " " + text; rec.finals = T.base; rec.partial = ""; onRecite(); });
+}
+function tmStop(){
+  if (!rec || !rec.tm) return; const T = rec.tm; rec.tm = null;
+  try { T.proc && T.proc.disconnect(); } catch(e){}
+  try { T.stream && T.stream.getTracks().forEach(t => t.stop()); } catch(e){}
+  try { T.ctx && T.ctx.close(); } catch(e){}
+}
+
+/* Browser speech recognition (works when the app is opened from its own link in Safari/Chrome) */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let srBlocked = false;
+function startSR(){
+  rec.dict = true; rec.srBase = "";
+  $("#reciteBox").classList.add("hidden"); $("#reciteMsg").classList.remove("hidden");
+  $("#reciteMsg").textContent = "أسمعك الحين، ابدأ التلاوة";
+  const r = new SR(); r.lang = "ar-SA"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+  r.onresult = e => {
+    if (!rec || rec.sr !== r) return;
+    let fin = "", par = "";
+    for (let i=0;i<e.results.length;i++){ const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += " " + t; else par += " " + t; }
+    rec.finals = rec.srBase + fin; rec.partial = par; onRecite();
+  };
+  r.onerror = e => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "audio-capture"){
+      srBlocked = true; if (rec && rec.sr === r){ rec.sr = null; useKeyboard(true); }
+    }
+  };
+  r.onend = () => {
+    // Safari stops after silences: keep listening until the user presses stop
+    if (rec && rec.sr === r){ rec.srBase = rec.finals + " " + rec.partial; rec.partial = ""; try { r.start(); } catch(err){ setTimeout(() => { if (rec && rec.sr === r) try { r.start(); } catch(e2){} }, 300); } }
+  };
+  rec.sr = r;
+  try { r.start(); } catch(e){ srBlocked = true; rec.sr = null; useKeyboard(false); }
+}
+function useKeyboard(late){
+  if (!rec) return; rec.dict = false;
+  $("#reciteMsg").classList.add("hidden"); const box = $("#reciteBox"); box.classList.remove("hidden");
+  if (!late) box.focus(); // must happen inside the tap for iPad to open the keyboard
+  showKbdTip();
+}
+function showKbdTip(){
+  if ($("#kbdTip")) return;
+  const t = document.createElement("div"); t.id="kbdTip";
+  t.innerHTML = `<span class="k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/></svg></span><span>تأكد إن الكيبورد <b>عربي</b> (اضغط 🌐) وبعدين اضغط زر الميكروفون وابدأ التلاوة</span>`;
+  $("#main").appendChild(t); setTimeout(() => t.remove(), 7000);
+}
+function reciteText(){ return rec.dict ? (rec.finals+" "+rec.partial) : $("#reciteBox").value; }
+let reciteRaf = 0;
+function onRecite(){ cancelAnimationFrame(reciteRaf); reciteRaf = requestAnimationFrame(doRecite); }
+/* ---- find where in the whole Quran the reciter is ---- */
+const OPENERS = [["اعوذ","بالله","من","الشيطان","الرجيم"],["بسم","الله","الرحمن","الرحيم"]];
+function stripOpeners(t){
+  let s = 0, again = true;
+  while (again){
+    again = false;
+    for (const ph of OPENERS){
+      let i = s, k = 0, hit = 0;
+      while (i < t.length && k < ph.length){
+        if (simScore(t[i], ph[k]) < 2){ hit++; i++; k++; }
+        else if (k+1 < ph.length && simScore(t[i], ph[k+1]) < 2){ k++; }
+        else break;
+      }
+      if (hit >= ph.length-1 && i > s){ s = i; again = true; }
+    }
+  }
+  return s;
+}
+function locate(tokens){
+  const skip = stripOpeners(tokens);
+  const T = tokens.slice(skip, skip+7);
+  if (T.length < 3) return null;
+  const anchors = T.map((t,i) => ({i, list: SKIDX.get(wkey(t)) || []}))
+    .filter(a => T[a.i].length >= 3 && a.list.length).sort((a,b) => a.list.length - b.list.length).slice(0,3);
+  const seen = new Map();
+  for (const a of anchors){
+    for (const wi of a.list.slice(0, 4000)){
+      const st = wi - a.i; if (st < 0 || seen.has(st)) continue;
+      let sc = 0;
+      for (let i=0; i<T.length && st+i<WORDS.length; i++){ const r = simScore(T[i], NORM[WORDS[st+i]]); sc += r===0 ? 1 : r===1 ? 0.6 : 0; }
+      seen.set(st, sc);
+    }
+  }
+  let best = -1, bs = -1, second = -1;
+  for (const [st, sc] of seen){ if (sc > bs){ second = bs; bs = sc; best = st; } else if (sc > second) second = sc; }
+  if (best < 0 || bs < Math.max(2.6, T.length*0.7)) return null;
+  if (bs - second < 0.6){
+    const cur = new Set(spreadWords());
+    const here = [...seen].filter(([st,sc]) => sc === bs && cur.has(WORDS[st]));
+    if (!here.length) return null;   // ambiguous (repeated verses): wait for more words
+    best = here[0][0];
+  }
+  return { wi: best, skip };
+}
+function jumpRec(wi, tokAdvance){
+  const g = WORDS[wi], p = pageOfG(g);
+  rec.tokOff += tokAdvance;
+  if (!spreadPages().includes(p)){ curPage = p; revealed.clear(); hinted.clear(); live.clear(); rec.statuses = new Map(); render(); }
+  rec.words = spreadWords().filter(x => !ISEND[x]); rec.base = rec.words.indexOf(g); rec.reached = 0;
+  if (S.hide) for (let k=0; k<rec.base; k++) revealed.add(rec.words[k]);
+  rec.locating = false; locMsg(false);
+  toast(`سورة ${SURAS[VS[g]].name} · آية ${ar(VA[g])}`);
+}
+function locMsg(on){
+  let el = $("#locating");
+  if (on && !el){ el = document.createElement("div"); el.id = "locating"; el.textContent = "أسمعك... أحدد مكانك في المصحف"; $("#main").appendChild(el); }
+  if (!on && el) el.remove();
+}
+function doRecite(){
+  if (!rec) return;
+  let toks = tokenize(reciteText()).slice(rec.tokOff);
+  if (rec.locating){
+    if (!toks.length){ locMsg(true); return; }
+    const ex0 = [], opt0 = [];
+    for (let k=rec.base; k<rec.words.length; k++){ const g = rec.words[k]; ex0.push(NORM[g]); opt0.push(OPT[g] || hinted.has(g)); }
+    const t0 = toks.slice(stripOpeners(toks), stripOpeners(toks)+6);
+    const a0 = align(t0, ex0, opt0);
+    const okN = a0.st.filter(x => x==="ok").length;
+    if (okN >= 3 && okN >= t0.length*0.6){ rec.locating = false; locMsg(false); }
+    else {
+      locMsg(true);
+      if (toks.length >= 4){ const L = locate(toks.slice(0, 10)); if (L){ jumpRec(L.wi, L.skip); toks = tokenize(reciteText()).slice(rec.tokOff); } }
+      if (rec.locating){ if (toks.length > 16) rec.tokOff += toks.length - 10; return; }
+    }
+  }
+
+  const ex = [], opt = [];
+  for (let k=rec.base; k<rec.words.length; k++){ const g = rec.words[k]; ex.push(NORM[g]); opt.push(OPT[g] || hinted.has(g)); }
+  const {st, pair, reached} = align(toks, ex, opt);
+  // show results; the last 2 words stay tentative (speech still arriving)
+  live.clear();
+  for (const [g, s] of rec.statuses) live.set(g, s);
+  for (let j=0;j<reached;j++){ const g = rec.words[rec.base+j]; let s = st[j]||"bad"; if (hinted.has(g)) s = "hint"; live.set(g, s); }
+  rec.reached = reached;
+  let lastOkTok = -1; for (let j=0;j<reached;j++) if (st[j]==="ok" && pair[j]>lastOkTok) lastOkTok = pair[j];
+  if (toks.length - 1 - lastOkTok >= 7){
+    const L = locate(toks.slice(lastOkTok+1));
+    const expectG = rec.words[rec.base + reached];
+    if (L && WORDS[L.wi] !== expectG){
+      for (let j=0;j<reached;j++){ const g = rec.words[rec.base+j]; if (st[j]==="ok") rec.statuses.set(g, "ok"); }
+      live.clear(); for (const [g, s2] of rec.statuses) live.set(g, s2);
+      commitSpread(); live.clear();
+      jumpRec(L.wi, lastOkTok+1+L.skip); applyStates(); return;
+    }
+  }
+  // commit a stable prefix so long recitations stay fast
+  if (reached > 10){
+    let jc = -1; for (let j=reached-6;j>=0;j--){ if (st[j]==="ok" && pair[j]>=0){ jc=j; break; } }
+    if (jc >= 0){
+      for (let j=0;j<=jc;j++){ const g = rec.words[rec.base+j]; rec.statuses.set(g, hinted.has(g) ? "hint" : (st[j]||"bad")); }
+      rec.tokOff += pair[jc]+1; rec.base += jc+1; rec.reached = reached-(jc+1);
+    }
+  }
+  applyStates();
+  const lastG = rec.words[rec.base + rec.reached - 1];
+  if (lastG!=null){ const el = document.querySelector(`#spread .w[data-g="${lastG}"]`); if (el){ el.classList.add("flash"); setTimeout(()=>el.classList.remove("flash"), 450); } }
+  let ok=0, bad=0; for (const s of live.values()){ if (s==="ok") ok++; else if (s==="bad"||s==="skip") bad++; }
+  $("#reciteStat").innerHTML = `<b style="color:var(--green)">${ar(ok)}</b> صح · <b style="color:var(--red)">${ar(bad)}</b> خطأ`;
+  if (rec.base + rec.reached >= rec.words.length) finishSpread();
+}
+function commitSpread(){
+  let bad = 0;
+  for (const [g, s] of live){ if (s==="bad"||s==="skip"){ addError(g,"w"); bad++; } revealed.add(g); }
+  const d = today(); S.log[d] = S.log[d]||{}; S.log[d].rec = (S.log[d].rec||0) + live.size; save();
+  rec.total.bad += bad; rec.total.ok += [...live.values()].filter(s => s==="ok").length;
+  rec.statuses = new Map();
+}
+function finishSpread(){
+  commitSpread();
+  const pages = spreadPages(); const nextP = pages[pages.length-1] + 1;
+  const allToks = tokenize(reciteText()).length;
+  const keep = rec; rec = null;
+  if (nextP > 604){ rec = keep; stopRecite(false); return; }
+  toast("أحسنت! ننتقل للصفحات التالية");
+  curPage = nextP; revealed.clear(); hinted.clear(); live.clear(); render();
+  rec = keep; rec.words = spreadWords().filter(g => !ISEND[g]); rec.base = 0; rec.tokOff = allToks; rec.statuses = new Map(); rec.reached = 0;
+  applyStates();
+}
+function stopRecite(silent){
+  if (!rec) return;
+  commitSpread();
+  tmStop();
+  if (rec.sr){ const r = rec.sr; rec.sr = null; try { r.stop(); } catch(e){} }
+  else if (rec.dict && dictation){ try { const p = dictation.stop(); if (p && p.catch) p.catch(()=>{}); } catch(e){} }
+  const tot = rec.total; rec = null; live.clear(); locMsg(false);
+  $("#bRec").classList.remove("live"); $("#micLbl").textContent = "سمّع";
+  $("#recite").classList.add("hidden"); $("#bot").classList.remove("hidden"); $("#reciteBox").blur();
+  const tip = $("#kbdTip"); if (tip) tip.remove();
+  applyStates(); refit();
+  if (!silent && (tot.ok+tot.bad)>0) showSummary(tot);
+}
+function showSummary(t){
+  const m = document.createElement("div"); m.className="modal";
+  m.innerHTML = `<div class="box"><h3>${t.bad ? "انتهى التسميع" : "ما شاء الله، بدون أخطاء"}</h3>
+    <div class="sumrow"><div><b style="color:var(--green)">${ar(t.ok)}</b>كلمة صح</div><div><b style="color:var(--red)">${ar(t.bad)}</b>خطأ</div></div>
+    <p>${t.bad ? "الأخطاء انحفظت وتقدر تراجعها من زر الأخطاء. لو فيه كلمة قريتها صح وطلعت خطأ، اضغط عليها في قائمة الأخطاء وامسحها." : "تقدر تسجل مراجعة الصفحات الحين عشان ينضبط موعد مراجعتها الجاية."}</p>
+    <div style="display:flex;gap:8px"><button class="btn" style="flex:1" data-x>تم</button><button class="btn pri" style="flex:1" data-rate>سجّل المراجعة</button></div></div>`;
+  m.onclick = e => { if (e.target===m || e.target.closest("[data-x]")) m.remove(); if (e.target.closest("[data-rate]")){ m.remove(); openRate(); } };
+  document.body.appendChild(m);
+}
+$("#bRec").onclick = () => { if (rec) stopRecite(false); else startRecite(); };
+$("#bStopRec").onclick = () => stopRecite(false);
+let warnedEn = false;
+$("#reciteBox").addEventListener("input", () => {
+  const v = $("#reciteBox").value;
+  if (/[a-zA-Z]{3,}/.test(v) && !warnedEn){ warnedEn = true; enWarn(); }
+  onRecite();
+});
+function enWarn(){
+  $("#reciteBox").value = "";
+  const m = document.createElement("div"); m.className="modal";
+  m.innerHTML = `<div class="box"><h3>الإملاء شغال بالإنجليزي</h3><p>الآيباد يكتب بلغة الكيبورد اللي مفتوح. سوّ كذا:<br>١. أوقف الميكروفون<br>٢. اضغط زر 🌐 في الكيبورد لين يصير <b>العربية</b><br>٣. اضغط الميكروفون من جديد وابدأ التلاوة<br><br>لو ما عندك كيبورد عربي: الإعدادات ← عام ← لوحة المفاتيح ← لوحات المفاتيح ← إضافة لوحة مفاتيح ← العربية.</p><button class="btn pri" style="width:100%" data-x>تمام</button></div>`;
+  m.onclick = e => { if (e.target===m || e.target.closest("[data-x]")){ m.remove(); warnedEn = false; const b=$("#reciteBox"); if (rec && b) b.focus(); } };
+  document.body.appendChild(m);
+}
+
+/* ================= review ================= */
+function pst(p){ return S.pages[p] || {s:0}; }
+function dueList(){ const t = today(); return Object.keys(S.pages).map(Number).filter(p => S.pages[p].s===2 && S.pages[p].due<=t).sort((a,b)=> S.pages[a].due.localeCompare(S.pages[b].due) || a-b); }
+function rate(p, q){
+  const r = Object.assign({s:2, iv:1}, S.pages[p]||{}); const t = today();
+  S.log[t] = S.log[t]||{};
+  if (r.s!==2){ r.s=2; r.iv=1; S.log[t].nw=(S.log[t].nw||0)+1; } else S.log[t].rv=(S.log[t].rv||0)+1;
+  if (q===3) r.iv = Math.max(2, Math.round((r.iv||1)*2.3)); else if (q===2) r.iv = Math.max(1, Math.round((r.iv||1)*1.3)); else r.iv = 1;
+  r.iv = Math.min(r.iv, 90); r.last = t; r.due = addDays(t, r.iv); r.q = q;
+  S.pages[p] = r; save(); updateBadges();
+}
+function streak(){ const has = ds => { const l=S.log[ds]; return l && ((l.rv||0)+(l.nw||0)+(l.rec||0))>0; }; let n=0, d=today(); if (!has(d)) d=addDays(d,-1); while(has(d)){ n++; d=addDays(d,-1); } return n; }
+function suggestNew(){ const out=[], n=Math.max(1, Math.ceil(S.newPerDay)); if (S.dir==="fwd"){ for (let p=1;p<=604&&out.length<n;p++) if (pst(p).s!==2) out.push(p); } else { for (let p=604;p>=1&&out.length<n;p--) if (pst(p).s!==2) out.push(p); } return out; }
+function updateBadges(){
+  const n = dueList().length, b = $("#dueBadge"); b.textContent = ar(n); b.classList.toggle("hidden", n===0);
+  const e = Object.keys(S.errors).length, eb = $("#errBadge"); eb.textContent = ar(e>99?"99+":e); eb.classList.toggle("hidden", e===0);
+}
+function openRate(){
+  const pages = spreadPages();
+  const m = document.createElement("div"); m.className="modal";
+  const rows = pages.map(p => { const r = pst(p); return `<div class="card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center"><b>صفحة ${ar(p)}</b><small style="color:var(--muted)">${r.s===2 ? "المراجعة الجاية "+r.due : "ما انحفظت بعد"}</small></div>
+    <div class="rate" data-p="${p}"><button class="btn" data-q="1">ضعيف</button><button class="btn" data-q="2">متوسط</button><button class="btn pri" data-q="3">متقن</button></div></div>`; }).join("");
+  m.innerHTML = `<div class="box"><h3>كيف كان حفظك؟</h3><p>على تقييمك يتحدد موعد مراجعة كل صفحة. أول تقييم لصفحة جديدة يضيفها لمحفوظك.</p>${rows}<button class="btn" style="width:100%" data-close>إغلاق</button></div>`;
+  m.onclick = e => {
+    if (e.target===m || e.target.closest("[data-close]")){ m.remove(); return; }
+    const b = e.target.closest("[data-q]"); if (!b) return;
+    const p = +b.parentElement.dataset.p; rate(p, +b.dataset.q);
+    b.parentElement.innerHTML = `<div style="color:var(--green);font-weight:600;padding:10px 0">تم ✓ المراجعة الجاية ${S.pages[p].due}</div>`;
+  };
+  document.body.appendChild(m);
+}
+
+/* ================= sheets ================= */
+function sheet(title, html, onclick){
+  const bg = document.createElement("div"); bg.className="sheet-bg";
+  bg.innerHTML = `<div class="sheet"><header><h2>${title}</h2><button class="x" data-close>×</button></header><div class="body">${html}</div></div>`;
+  bg.addEventListener("click", e => { if (e.target===bg || e.target.closest("[data-close]")){ bg.remove(); return; } onclick && onclick(e, bg); });
+  document.body.appendChild(bg); return bg;
+}
+$("#bIndex").onclick = $("#bIndex2").onclick = () => openIndex("s");
+function openIndex(tab){
+  const suraHtml = SURAS.slice(1).map(s => `<div class="it" data-go="${SURA_PAGE[s.id]}"><div class="n">${ar(s.id)}</div><div class="t"><div class="a">${esc(s.name)}</div><div class="s">${s.type==="meccan"?"مكية":"مدنية"} · ${ar(s.total)} آية</div></div><div class="p">${ar(SURA_PAGE[s.id])}</div></div>`).join("");
+  const juzHtml = JUZ_START.map((p,i) => { const g=PAGES[p].first; return `<div class="it" data-go="${p}"><div class="n">${ar(i+1)}</div><div class="t"><div class="a">الجزء ${ar(i+1)}</div><div class="s">${esc(SURAS[VS[g]].name)} آية ${ar(VA[g])}</div></div><div class="p">${ar(p)}</div></div>`; }).join("");
+  const html = `<div class="tabs"><button class="tab ${tab==="s"?"on":""}" data-tab="s">السور</button><button class="tab ${tab==="j"?"on":""}" data-tab="j">الأجزاء</button><span style="flex:1"></span>
+    <input type="number" inputmode="numeric" min="1" max="604" placeholder="صفحة" id="pgIn" style="width:90px"><button class="btn pri" data-gopg>اذهب</button></div><div class="list">${tab==="s"?suraHtml:juzHtml}</div>`;
+  sheet("الفهرس", html, (e, bg) => {
+    const t = e.target.closest("[data-tab]"); if (t){ bg.remove(); openIndex(t.dataset.tab); return; }
+    if (e.target.closest("[data-gopg]")){ const v = +bg.querySelector("#pgIn").value; if (v>=1&&v<=604){ bg.remove(); go(v); } return; }
+    const it = e.target.closest("[data-go]"); if (it){ bg.remove(); go(+it.dataset.go); }
+  });
+}
+$("#bWird").onclick = () => {
+  const due = dueList(), nw = suggestNew(), mem = Object.values(S.pages).filter(r => r.s===2).length, st = streak(), t = today();
+  const nm = p => esc(SURAS[VS[PAGES[p].first]].name);
+  const dueHtml = due.length ? due.slice(0,60).map(p => `<span class="chip due" data-go="${p}">${ar(p)} · ${nm(p)}</span>`).join("") : `<div class="empty" style="padding:6px">ما عليك مراجعة اليوم. بعد ما تسمّع أي صفحات، سجّل مراجعتها وبتطلع هنا بمواعيدها.</div>`;
+  let heat = "";
+  for (let j=0;j<30;j++){ const a=JUZ_START[j], b=j<29?JUZ_START[j+1]-1:604; let cells="";
+    for (let p=a;p<=b;p++){ const r=pst(p); let c="c"; if (r.s===1) c+=" s1"; if (r.s===2){ c+=" s2"; if (r.due<=t) c+=" due"; else if ((r.iv||1)>=7) c+=" ok"; } if (spreadPages().includes(p)) c+=" here"; cells+=`<span class="${c}" data-go="${p}"></span>`; }
+    heat += `<div class="row"><span class="lbl">${ar(j+1)}</span>${cells}</div>`; }
+  sheet("وِردي", `
+    <div class="stats"><div class="card"><div class="big">${ar(mem)}</div><small>صفحة محفوظة</small></div>
+      <div class="card"><div class="big" style="color:${due.length?"var(--red)":"var(--green)"}">${ar(due.length)}</div><small>مراجعة اليوم</small></div>
+      <div class="card"><div class="big">${ar(st)}</div><small>يوم متتالي</small></div></div>
+    <div class="card"><h3>مراجعة اليوم</h3><div class="chips">${dueHtml}</div></div>
+    <div class="card"><h3>حفظ اليوم (${ar(S.newPerDay)} صفحة)</h3><div class="chips">${nw.map(p => `<span class="chip new" data-go="${p}">${ar(p)} · ${nm(p)}</span>`).join("")}</div></div>
+    <div class="card"><h3>خريطة المحفوظ</h3><div class="heat">${heat}</div>
+      <div class="legend"><span><i style="background:#efe6d2"></i>لم يُحفظ</span><span><i style="background:#5fa486"></i>محفوظ</span><span><i style="background:var(--green)"></i>متقن</span><span><i style="background:#dc7365"></i>يبي مراجعة</span></div></div>`,
+    (e, bg) => { const it = e.target.closest("[data-go]"); if (it){ bg.remove(); go(+it.dataset.go); } });
+};
+$("#bErr").onclick = () => {
+  const keys = Object.keys(S.errors).map(Number).sort((a,b)=>a-b);
+  let html;
+  if (!keys.length) html = `<div class="empty">ما فيه أخطاء مسجلة.<br>الأخطاء تنحفظ تلقائيًا وقت التسميع.</div>`;
+  else {
+    const byPage = {}; for (const g of keys){ const p = pageOfG(g); (byPage[p]=byPage[p]||[]).push(g); }
+    const top = Object.keys(byPage).map(Number).sort((a,b)=>byPage[b].length-byPage[a].length).slice(0,6);
+    html = `<div class="card"><h3>أكثر الصفحات أخطاء</h3><div class="chips">${top.map(p=>`<span class="chip due" data-go="${p}">صفحة ${ar(p)} · ${ar(byPage[p].length)}</span>`).join("")}</div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0"><b>${ar(keys.length)} كلمة</b><button class="btn" data-clearall>مسح الكل</button></div><div class="list">`;
+    for (const p of Object.keys(byPage).map(Number).sort((a,b)=>a-b)) for (const g of byPage[p]){ const e = S.errors[g];
+      html += `<div class="it" data-go="${p}" data-g="${g}"><div class="t"><div class="err-w" style="color:${e.t==="h"?"var(--amber)":"var(--red)"}">${TXT[g]}</div><div class="s">${esc(SURAS[VS[g]].name)} ${ar(VA[g])} · صفحة ${ar(p)} · ${e.t==="h"?"تلميح":"خطأ"}${e.c>1?" × "+ar(e.c):""}</div></div><button class="x" data-del="${g}">×</button></div>`; }
+    html += `</div>`;
+  }
+  sheet("الأخطاء", html, (e, bg) => {
+    const d = e.target.closest("[data-del]"); if (d){ delete S.errors[+d.dataset.del]; save(); updateBadges(); d.closest(".it").remove(); applyStates(); return; }
+    if (e.target.closest("[data-clearall]")){ confirmBox("مسح كل الأخطاء؟", "بتنمسح كل الأخطاء المسجلة.", () => { S.errors={}; save(); updateBadges(); applyStates(); bg.remove(); }); return; }
+    const it = e.target.closest("[data-go]"); if (it){ bg.remove(); go(+it.dataset.go, +it.dataset.g); }
+  });
+};
+function confirmBox(title, msg, yes){
+  const m = document.createElement("div"); m.className="modal";
+  m.innerHTML = `<div class="box"><h3>${title}</h3><p>${msg}</p><div style="display:flex;gap:8px"><button class="btn" style="flex:1" data-no>إلغاء</button><button class="btn red" style="flex:1" data-yes>نعم</button></div></div>`;
+  m.onclick = e => { if (e.target.closest("[data-yes]")){ m.remove(); yes(); } else if (e.target===m || e.target.closest("[data-no]")) m.remove(); };
+  document.body.appendChild(m);
+}
+function openSettings(){
+  const bg = sheet("الإعدادات", `
+    <div class="field"><div>طريقة العرض<small>تلقائي: وجهين لما يكون الجهاز بالعرض</small></div><select id="sView"><option value="auto">تلقائي</option><option value="two">وجهين دائمًا</option><option value="one">وجه واحد</option></select></div>
+    <div class="field"><div>علامات الأخطاء وقت القراءة</div><input type="checkbox" id="sMarks" style="width:22px;height:22px"></div>
+    <div class="field"><div>اتجاه الحفظ</div><select id="sDir"><option value="fwd">من الفاتحة للناس</option><option value="bwd">من الناس للفاتحة</option></select></div>
+    <div class="field"><div>صفحات الحفظ اليومي</div><input type="number" id="sNew" min="0.5" max="20" step="0.5" style="width:90px"></div>
+    <div class="field"><div>التسميع بالصوت<small>${dictation ? "يسمعك مباشرة" : "على الآيباد: زر الميكروفون في الكيبورد. لو ما يطلع، فعّل الإملاء من الإعدادات ← عام ← لوحة المفاتيح"}</small></div></div>
+    ${STANDALONE ? `<div class="field"><div>محرك التسميع<small>نموذج ترتيل يشتغل على جهازك (يحمّل مرة وحدة حوالي ١٠٠ ميجا)</small></div><select id="sEng"><option value="tarteel">نموذج ترتيل</option><option value="device">تعرّف الجهاز</option></select></div>` : ""}
+    <div class="field"><div>حفظ التقدم<small>${docRef ? "في حسابك ويتزامن بين أجهزتك" : "على هذا الجهاز"}</small></div></div>
+    <p style="font-size:12.5px;color:var(--muted);line-height:1.8;margin-top:14px">النص: الرسم العثماني لمصحف المدينة برواية حفص، من موقع الموسوعة القرآنية. الصفحات والأسطر مطابقة لمصحف المدينة (٦٠٤ صفحات).</p>`);
+  const v=bg.querySelector("#sView"), mk=bg.querySelector("#sMarks"), dr=bg.querySelector("#sDir"), nw=bg.querySelector("#sNew");
+  const en = bg.querySelector("#sEng"); if (en){ en.value = S.engine || "tarteel"; en.onchange = () => { S.engine = en.value; save(); if (en.value === "tarteel") tmLoad(); }; }
+  v.value=S.view; mk.checked=S.marksInRead; dr.value=S.dir; nw.value=S.newPerDay;
+  v.onchange=()=>{ S.view=v.value; save(); render(); };
+  mk.onchange=()=>{ S.marksInRead=mk.checked; save(); applyStates(); };
+  dr.onchange=()=>{ S.dir=dr.value; save(); };
+  nw.onchange=()=>{ const x=parseFloat(nw.value); if (x>0){ S.newPerDay=x; save(); } };
+}
+
+/* ================= misc ================= */
+let toastT;
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"), 2800); }
+function refit(){ const vh = window.visualViewport ? visualViewport.height : window.innerHeight; $("#app").style.height = vh+"px"; render(); }
+let rT; const onResize = () => { clearTimeout(rT); rT = setTimeout(refit, 120); };
+window.addEventListener("resize", onResize);
+if (window.visualViewport){ visualViewport.addEventListener("resize", onResize); visualViewport.addEventListener("scroll", () => window.scrollTo(0,0)); }
+function setFull(on){
+  S.full = on; save();
+  document.body.classList.toggle("full", on);
+  $("#fab").classList.toggle("hidden", !on);
+  refit();
+  if (on) toast("وضع التكبير. للرجوع اضغط زر التصغير على اليسار");
+}
+$("#bFull").onclick = () => setFull(true);
+$("#fExit").onclick = () => setFull(false);
+$("#fMic").onclick = () => $("#bRec").click();
+$("#fHide").onclick = () => $("#bHide").click();
+function setZoom(on){
+  S.zoom = on; save();
+  $("#bZoom").classList.toggle("on", on); $("#fZoom").classList.toggle("on", on);
+  if (on && !twoUp()) toast("التكبير يشتغل لما يكون الجهاز بالعرض");
+  else if (on) toast("كبّرت الصفحات على عرض الشاشة. اسحب لفوق وتحت للقراءة");
+  render(); $("#main").scrollTop = 0;
+}
+$("#bZoom").onclick = () => setZoom(!S.zoom);
+$("#fZoom").onclick = () => setZoom(!S.zoom);
+function applyAll(){ curPage = S.page || 1; document.body.classList.toggle("dark", !!S.dark); document.body.classList.toggle("full", !!S.full); $("#bZoom").classList.toggle("on", !!S.zoom); $("#fZoom").classList.toggle("on", !!S.zoom); $("#fab").classList.toggle("hidden", !S.full); render(); updateBadges(); }
+
+async function loadHafs(){
+  try {
+    const ff = new FontFace("HafsUni", "url(f/hafs.woff2)");
+    await Promise.race([ff.load(), new Promise((_, rj) => setTimeout(() => rj("t"), 8000))]);
+    document.fonts.add(ff); HAFS = true; return true;
+  } catch(e){ return false; }
+}
+async function boot(){
+  const local = lsGet(); if (local) S = merge(DEFAULT_STATE, local);
+  const hafsP = loadHafs();
+  try { const r = await fetch("data.json"); if (!r.ok) throw 0; buildFromData(await r.json()); await ensureFonts([1,2]); }
+  catch(e){ $("#loadMsg").textContent = "ما قدرت أحمّل نص المصحف. تأكد من الإنترنت وافتح الصفحة من جديد."; const sp=$("#loading .spin"); if (sp) sp.remove(); return; }
+  await hafsP;
+  try { await Promise.all([document.fonts.load("700 20px Amiri"), ensureFonts(spreadPagesFor(S.page||1))]); } catch(e){}
+  $("#loading").remove();
+  applyAll();
+  if (window.claude && window.claude.use){
+    claude.use("dictation").then(d => { if (!d) return; dictation = d;
+      d.onPartial(({text}) => { if (rec && rec.dict){ rec.partial = text||""; onRecite(); } });
+      d.onFinal(({text}) => { if (rec && rec.dict){ rec.finals += " " + (text||""); rec.partial = ""; onRecite(); } });
+      d.onState(({state}) => { if (rec && rec.dict && state==="idle") $("#reciteMsg").textContent = "توقف الاستماع. اضغط إنهاء"; });
+    }).catch(()=>{});
+    initCloud();
+  }
+}
+boot();
+</script>
+</body>
+</html>
