@@ -616,8 +616,11 @@ function nextHidden(){ for (const g of spreadWords()){ if (!ISEND[g] && !isShown
 /* ================= navigation ================= */
 function go(p, flashG){
   p = Math.max(1, Math.min(604, p));
-  if (rec) stopRecite(true);
-  curPage = p; revealed.clear(); hinted.clear(); live.clear(); render(); $("#main").scrollTop = 0;
+  if (rec){
+    // keep listening across a manual page turn: save this spread, then follow the reciter on the new one
+    commitSpread(); moveRec(p, tokenize(reciteText()).length);
+    rec.locating = true; $("#main").scrollTop = 0; applyStates();
+  } else { curPage = p; revealed.clear(); hinted.clear(); live.clear(); render(); $("#main").scrollTop = 0; }
   if (flashG!=null) ensureFonts(spreadPages()).then(() => setTimeout(() => { const el = document.querySelector(`#spread .w[data-g="${flashG}"]`); if (el){ el.classList.add("jump"); setTimeout(()=>el.classList.remove("jump"), 4000); } }, 60));
 }
 function step(dir){ const ps = spreadPages(); go(ps[0] + dir*ps.length); }
@@ -632,7 +635,7 @@ document.addEventListener("keydown", e => { if (/TEXTAREA|INPUT|SELECT/.test(e.t
 })();
 
 /* ================= tools ================= */
-$("#bHide").onclick = () => { if (rec) stopRecite(true); S.hide = !S.hide; save(); revealed.clear(); hinted.clear(); live.clear(); applyStates(); toast(S.hide ? "الآيات مخفية. اضغط سمّع وابدأ، أو اضغط على أي كلمة لكشفها" : "رجعت الآيات ظاهرة"); };
+$("#bHide").onclick = () => { S.hide = !S.hide; save(); revealed.clear(); hinted.clear(); live.clear(); applyStates(); toast(S.hide ? "الآيات مخفية. اضغط سمّع وابدأ، أو اضغط على أي كلمة لكشفها" : "رجعت الآيات ظاهرة"); };
 $("#bHint").onclick = () => {
   if (!S.hide){ toast("التلميح يشتغل لما تكون الآيات مخفية"); return; }
   const g = rec ? (rec.words[rec.base + (rec.reached||0)]) : nextHidden();
@@ -693,8 +696,11 @@ function startRecite(){
   if (dictation){
     rec.dict = true; $("#reciteBox").classList.add("hidden"); $("#reciteMsg").classList.remove("hidden");
     try { const pr = dictation.start(); if (pr && pr.catch) pr.catch(() => useKeyboard(true)); } catch(e){ useKeyboard(true); }
-  } else if (STANDALONE && S.engine !== "device" && navigator.mediaDevices && window.Worker) startTarteel();
-  else if (STANDALONE && SR && !srBlocked) startSR();
+  } else if (STANDALONE && tmWanted() && (TM.ready || !SR || srBlocked)) startTarteel();
+  else if (STANDALONE && SR && !srBlocked){
+    // model not ready yet: recite with the device recognizer now, load the model in the background
+    startSR(); if (tmWanted()) tmLoad(); tmStatus();
+  }
   else useKeyboard(false);
   applyStates(); refit();
 }
@@ -702,17 +708,20 @@ function startRecite(){
    Runs fully on the device with transformers.js. Used when the app is opened from its own link
    (inside Claude the microphone is blocked). ONNX export: iqbalaesthetic/Basira. */
 const STANDALONE = !(window.claude && window.claude.use);
-const TM = { worker:null, ready:false, loading:false, failed:false, pct:0, busy:false, queue:[], cbs:{}, id:0 };
+const TM = { worker:null, ready:false, loading:false, failed:false, pct:0, busy:false, queue:[], cbs:{}, id:0, tries:0, stage:"dl" };
+function tmWanted(){ return S.engine !== "device" && !!navigator.mediaDevices && !!window.Worker && !(TM.failed && TM.tries >= 3); }
 const TM_WORKER_SRC = `
-import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
+import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
 env.allowLocalModels = false;
 let asr = null;
 async function load(){
   // WASM + int8 (~100 MB, downloaded once): reliable on iPad Safari
-  let device = "wasm", dtype = "q8";
-  const opts = { device, dtype, progress_callback: p => { if (p.status === "progress" && p.total) self.postMessage({type:"progress", file:p.file, loaded:p.loaded, total:p.total}); } };
-  try { asr = await pipeline("automatic-speech-recognition", "iqbalaesthetic/Basira", opts); }
-  catch(e){ asr = await pipeline("automatic-speech-recognition", "iqbalaesthetic/Basira", { device:"wasm", dtype:"q8", progress_callback: opts.progress_callback }); device = "wasm"; }
+  const device = "wasm", dtype = "q8";
+  const progress_callback = p => { if (p.status === "progress" && p.total) self.postMessage({type:"progress", file:p.file, loaded:p.loaded, total:p.total}); };
+  asr = await pipeline("automatic-speech-recognition", "iqbalaesthetic/Basira", { device, dtype, progress_callback });
+  self.postMessage({type:"stage", stage:"warm"});
+  // first run is the slowest (kernel setup): do it now, not while the user recites
+  await asr(new Float32Array(16000));
   self.postMessage({type:"ready", device});
 }
 self.onmessage = async e => {
@@ -725,28 +734,70 @@ self.onmessage = async e => {
     } catch(err){ self.postMessage({type:"text", id:m.id, text:"", err:String(err)}); }
   }
 };`;
+/* Model loading. Downloading is only part of it: after 100% the model still has to be
+   compiled and warmed up, which can take a while on an iPad. A watchdog makes sure the
+   app never waits forever: if loading stalls it gives up, and recitation keeps working
+   with the device's own speech recognition meanwhile. */
+const TM_STALL_MS = 60000, TM_INIT_MS = 120000, TM_OK_KEY = "mushaf2:tmOK";
 function tmLoad(){
-  if (TM.worker || TM.failed) return;
-  TM.loading = true; TM.files = {};
+  if (TM.ready || TM.worker) return;
+  if (TM.failed){ if (TM.tries >= 3) return; TM.failed = false; }
+  TM.tries = (TM.tries||0) + 1;
+  TM.loading = true; TM.files = {}; TM.pct = 0; TM.stage = "dl"; TM.busy = false; TM.queue = []; TM.cbs = {};
   try {
     TM.worker = new Worker(URL.createObjectURL(new Blob([TM_WORKER_SRC], {type:"text/javascript"})), {type:"module"});
-  } catch(e){ TM.failed = true; TM.loading = false; return; }
+  } catch(e){ tmFail(); return; }
+  tmKick();
+  TM.worker.onerror = () => tmFail();
   TM.worker.onmessage = e => {
     const m = e.data;
-    if (m.type === "progress"){ TM.files[m.file] = [m.loaded, m.total]; let a=0,b=0; for (const k in TM.files){ a+=TM.files[k][0]; b+=TM.files[k][1]; } TM.pct = b ? Math.round(100*a/b) : 0; tmStatus(); }
-    else if (m.type === "ready"){ TM.ready = true; TM.loading = false; TM.device = m.device; tmStatus(); tmPump(); }
-    else if (m.type === "error"){ TM.failed = true; TM.loading = false; tmStatus(); if (rec && rec.tm) { tmStop(); if (SR && !srBlocked) startSR(); else useKeyboard(true); toast("ما قدرت أحمّل نموذج ترتيل، رجعت لتعرّف الجهاز"); } }
-    else if (m.type === "text"){ TM.busy = false; const cb = TM.cbs[m.id]; delete TM.cbs[m.id]; if (cb) cb(m.text); tmPump(); }
+    if (m.type === "progress"){
+      TM.files[m.file] = [m.loaded, m.total]; let a=0,b=0; for (const k in TM.files){ a+=TM.files[k][0]; b+=TM.files[k][1]; }
+      const pct = b ? Math.floor(100*a/b) : 0;
+      if (pct !== TM.pct) tmKick();
+      TM.pct = pct; if (a >= b && TM.files["onnx/decoder_model_merged_quantized.onnx"]) TM.stage = "init";
+      tmStatus();
+    }
+    else if (m.type === "stage"){ TM.stage = m.stage; tmKick(); tmStatus(); }
+    else if (m.type === "ready"){
+      clearTimeout(TM.dog); TM.ready = true; TM.loading = false; TM.device = m.device;
+      try { localStorage.setItem(TM_OK_KEY, "1"); } catch(err){}
+      tmStatus(); tmPump();
+      if (rec && rec.sr) toast("نموذج ترتيل جاهز، بيشتغل من التسميع الجاي");
+    }
+    else if (m.type === "error") tmFail();
+    else if (m.type === "text"){ clearTimeout(TM.dog); TM.busy = false; const cb = TM.cbs[m.id]; delete TM.cbs[m.id]; if (cb) cb(m.text); tmPump(); }
   };
   TM.worker.postMessage({type:"load"});
 }
+// restart the stall timer: downloading must keep moving; compiling gets a longer budget
+function tmKick(){ clearTimeout(TM.dog); TM.dog = setTimeout(tmFail, TM.stage === "dl" ? TM_STALL_MS : TM_INIT_MS); }
+function tmFail(){
+  clearTimeout(TM.dog);
+  if (TM.worker){ try { TM.worker.terminate(); } catch(e){} }
+  TM.worker = null; TM.ready = false; TM.loading = false; TM.failed = true; TM.busy = false; TM.queue = []; TM.cbs = {};
+  if (rec && rec.tm){ tmStop(); if (SR && !srBlocked) startSR(); else useKeyboard(true); toast("نموذج ترتيل ما اشتغل على هالجهاز، رجعت لتعرّف الجهاز"); }
+  else tmStatus();
+}
 function tmRun(audio, cb){ const id = ++TM.id; TM.cbs[id] = cb; TM.queue.push({id, audio}); tmPump(); }
-function tmPump(){ if (!TM.ready || TM.busy || !TM.queue.length) return; const j = TM.queue.shift(); TM.busy = true; TM.worker.postMessage({type:"run", id:j.id, audio:j.audio}, [j.audio.buffer]); }
+function tmPump(){
+  if (!TM.ready || TM.busy || !TM.queue.length) return;
+  const j = TM.queue.shift(); TM.busy = true;
+  // a transcription that never comes back must not freeze recitation
+  clearTimeout(TM.dog); TM.dog = setTimeout(tmFail, 30000);
+  TM.worker.postMessage({type:"run", id:j.id, audio:j.audio}, [j.audio.buffer]);
+}
 function tmStatus(){
-  if (!rec || !rec.tm) return;
+  if (!rec || !rec.dict) return;
   const m = $("#reciteMsg");
-  if (TM.loading) m.textContent = `أحمّل نموذج ترتيل لأول مرة... ${ar(TM.pct)}٪ (بعدها يشتغل بدون تحميل)`;
-  else if (TM.ready) m.textContent = "نموذج ترتيل يسمعك الحين، ابدأ التلاوة";
+  if (rec.tm){
+    if (TM.ready) m.textContent = "نموذج ترتيل يسمعك الحين، ابدأ التلاوة";
+    else m.textContent = TM.stage === "dl" ? `أحمّل نموذج ترتيل... ${ar(Math.min(TM.pct, 99))}٪` : "أجهّز نموذج ترتيل...";
+  } else if (rec.sr){
+    let t = "أسمعك الحين، ابدأ التلاوة";
+    if (TM.loading) t += TM.stage === "dl" ? ` · نموذج ترتيل يتحمّل ${ar(Math.min(TM.pct, 99))}٪` : " · أجهّز نموذج ترتيل";
+    m.textContent = t;
+  }
 }
 /* microphone capture + simple voice-activity segmentation */
 async function startTarteel(){
@@ -755,7 +806,8 @@ async function startTarteel(){
   tmLoad(); tmStatus();
   const T = rec.tm;
   const AC = window.AudioContext || window.webkitAudioContext;
-  let ctx; try { ctx = new AC({sampleRate:16000}); } catch(err){ ctx = new AC(); }
+  // native sample rate: forcing 16 kHz with a live microphone is unreliable on iOS; we downsample ourselves
+  const ctx = new AC();
   try { ctx.resume(); } catch(err){}
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1, echoCancellation:true, noiseSuppression:true, autoGainControl:true}}); }
@@ -770,7 +822,10 @@ async function startTarteel(){
     const inp = ev.inputBuffer.getChannelData(0);
     let chunk;
     if (Math.abs(ratio-1) < 0.01) chunk = new Float32Array(inp);
-    else { const n = Math.floor(inp.length/ratio); chunk = new Float32Array(n); for (let i=0;i<n;i++) chunk[i] = inp[Math.floor(i*ratio)]; }
+    else { // average each window (simple anti-aliasing) while downsampling to 16 kHz
+      const n = Math.floor(inp.length/ratio); chunk = new Float32Array(n);
+      for (let i=0;i<n;i++){ const a = Math.floor(i*ratio), b = Math.min(inp.length, Math.floor((i+1)*ratio)); let s2 = 0; for (let k=a;k<b;k++) s2 += inp[k]; chunk[i] = s2/Math.max(1, b-a); }
+    }
     let s = 0; for (let i=0;i<chunk.length;i++) s += chunk[i]*chunk[i];
     const rms = Math.sqrt(s/chunk.length), ms = chunk.length/16;
     const voiced = rms > Math.max(0.012, T.noise*3);
@@ -919,15 +974,29 @@ function doRecite(){
     }
   }
 
+  // expected words = rest of this spread + the start of what follows, so recitation flows onto the next page
   const ex = [], opt = [];
   for (let k=rec.base; k<rec.words.length; k++){ const g = rec.words[k]; ex.push(NORM[g]); opt.push(OPT[g] || hinted.has(g)); }
-  const {st, pair, reached} = align(toks, ex, opt);
-  // show results; the last 2 words stay tentative (speech still arriving)
+  const spreadLen = ex.length;
+  const tailG = rec.words[rec.words.length-1];
+  if (tailG != null) for (const g of WORDS.slice(WIDX[tailG]+1, WIDX[tailG]+41)){ ex.push(NORM[g]); opt.push(OPT[g]); }
+  const al = align(toks, ex, opt), st = al.st, pair = al.pair;
+  const reached = Math.min(al.reached, spreadLen);
   live.clear();
   for (const [g, s] of rec.statuses) live.set(g, s);
   for (let j=0;j<reached;j++){ const g = rec.words[rec.base+j]; let s = st[j]||"bad"; if (hinted.has(g)) s = "hint"; live.set(g, s); }
   rec.reached = reached;
   let lastOkTok = -1; for (let j=0;j<reached;j++) if (st[j]==="ok" && pair[j]>lastOkTok) lastOkTok = pair[j];
+  // already reciting the next page (end of this one was missed or came in one phrase): move on
+  if (al.reached > spreadLen){
+    let okOver = 0; for (let j=spreadLen;j<al.reached;j++) if (st[j]==="ok") okOver++;
+    if (okOver >= 2){ finishSpread(lastOkTok+1); return; }
+  }
+  if (reached === spreadLen && spreadLen > 0 && rec.base + reached >= rec.words.length){
+    // whole spread recited: wait until the last word is really settled, then advance
+    const lastTok = pair[spreadLen-1];
+    if (!rec.partial || (lastTok >= 0 && lastTok < toks.length-1)){ finishSpread(Math.max(lastTok, lastOkTok)+1); return; }
+  }
   if (toks.length - 1 - lastOkTok >= 7){
     const L = locate(toks.slice(lastOkTok+1));
     const expectG = rec.words[rec.base + reached];
@@ -951,7 +1020,6 @@ function doRecite(){
   if (lastG!=null){ const el = document.querySelector(`#spread .w[data-g="${lastG}"]`); if (el){ el.classList.add("flash"); setTimeout(()=>el.classList.remove("flash"), 450); } }
   let ok=0, bad=0; for (const s of live.values()){ if (s==="ok") ok++; else if (s==="bad"||s==="skip") bad++; }
   $("#reciteStat").innerHTML = `<b style="color:var(--green)">${ar(ok)}</b> صح · <b style="color:var(--red)">${ar(bad)}</b> خطأ`;
-  if (rec.base + rec.reached >= rec.words.length) finishSpread();
 }
 function commitSpread(){
   let bad = 0;
@@ -960,16 +1028,21 @@ function commitSpread(){
   rec.total.bad += bad; rec.total.ok += [...live.values()].filter(s => s==="ok").length;
   rec.statuses = new Map();
 }
-function finishSpread(){
+/* consumed = how many of the current tokens belong to this spread; the rest (often the
+   first words of the next page, arriving in the same phrase) carry over to the next spread */
+function finishSpread(consumed){
   commitSpread();
   const pages = spreadPages(); const nextP = pages[pages.length-1] + 1;
-  const allToks = tokenize(reciteText()).length;
-  const keep = rec; rec = null;
-  if (nextP > 604){ rec = keep; stopRecite(false); return; }
+  if (nextP > 604){ stopRecite(false); return; }
   toast("أحسنت! ننتقل للصفحات التالية");
-  curPage = nextP; revealed.clear(); hinted.clear(); live.clear(); render();
-  rec = keep; rec.words = spreadWords().filter(g => !ISEND[g]); rec.base = 0; rec.tokOff = allToks; rec.statuses = new Map(); rec.reached = 0;
-  applyStates();
+  moveRec(nextP, rec.tokOff + Math.max(0, consumed||0));
+  applyStates(); onRecite();
+}
+// show page p and point the recitation at the start of its spread
+function moveRec(p, tokOff){
+  const keep = rec; rec = null;   // render without a half-updated recitation
+  curPage = p; revealed.clear(); hinted.clear(); live.clear(); render();
+  rec = keep; rec.words = spreadWords().filter(g => !ISEND[g]); rec.base = 0; rec.tokOff = tokOff; rec.statuses = new Map(); rec.reached = 0;
 }
 function stopRecite(silent){
   if (!rec) return;
@@ -1167,6 +1240,9 @@ async function boot(){
   try { await Promise.all([document.fonts.load("700 20px Amiri"), ensureFonts(spreadPagesFor(S.page||1))]); } catch(e){}
   $("#loading").remove();
   applyAll();
+  // model already downloaded on this device: get it ready in the background so سمّع starts instantly
+  let tmOK = false; try { tmOK = localStorage.getItem(TM_OK_KEY) === "1"; } catch(e){}
+  if (STANDALONE && tmOK && tmWanted()) setTimeout(tmLoad, 2500);
   if (window.claude && window.claude.use){
     claude.use("dictation").then(d => { if (!d) return; dictation = d;
       d.onPartial(({text}) => { if (rec && rec.dict){ rec.partial = text||""; onRecite(); } });
